@@ -585,6 +585,20 @@ const tx = (o) => ({
   mutable.accounts.push({ id: "b" });
   assert.equal((await store.load()).accounts.length, 0, "save must not alias caller state");
 
+  // A marked fallback written after an IndexedDB failure must beat an older
+  // snapshot that is still present in the database.
+  await store.save({ schemaVersion: 8, accounts: [{ id: "stale-idb" }] });
+  legacy.set("omnipocket.main", JSON.stringify({
+    schemaVersion: 9,
+    accounts: [{ id: "recovered-fallback" }],
+    __omnipocketFallback: true,
+  }));
+  const recovered = await store.load();
+  assert.equal(recovered.schemaVersion, 9, "marked local fallback must win over stale IndexedDB state");
+  assert.deepEqual(recovered.accounts, [{ id: "recovered-fallback" }]);
+  assert.equal(legacy.has("omnipocket.main"), false, "restored fallback should be removed only after its IndexedDB write commits");
+  assert.deepEqual((await store.load()).accounts, [{ id: "recovered-fallback" }], "restored fallback must become the durable IndexedDB snapshot");
+
   // Legacy localStorage payload is migrated once.
   const fresh = new Storage({ dbName: "test2", storeName: "state", legacyKey: "omnipocket.v1" });
   legacy.set("omnipocket.v1", JSON.stringify({ schemaVersion: 3, accounts: [{ id: "legacy" }] }));
@@ -596,6 +610,34 @@ const tx = (o) => ({
   await store.clear();
   assert.equal(await store.load(), null, "clear must remove the stored snapshot");
   assert.equal(legacy.has("omnipocket.main"), false, "clear must remove the fallback snapshot so cleared data cannot be resurrected");
+}
+
+// A marked recovery snapshot remains loadable even if IndexedDB cannot be opened.
+{
+  const legacy = new Map([["omnipocket.offline", JSON.stringify({
+    schemaVersion: 9,
+    accounts: [{ id: "offline-recovery" }],
+    __omnipocketFallback: true,
+  })]]);
+  const context = {
+    console, JSON, Date, Math, setTimeout,
+    indexedDB: { open() { throw new Error("simulated IndexedDB outage"); } },
+    localStorage: {
+      getItem: key => legacy.get(key) ?? null,
+      setItem: (key, value) => legacy.set(key, value),
+      removeItem: key => legacy.delete(key),
+    },
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync("storage.js", "utf8"), context);
+  const store = new context.OmniPocketStorage({
+    dbName: "offline", storeName: "state", legacyKey: "omnipocket.offline",
+  });
+  const recovered = await store.load();
+  assert.deepEqual(recovered.accounts, [{ id: "offline-recovery" }]);
+  assert.equal(store.available, false, "adapter must report IndexedDB unavailable while serving the recovery snapshot");
+  assert.ok(legacy.has("omnipocket.offline"), "recovery snapshot must remain until a durable write succeeds");
 }
 
 // A read request can succeed before its transaction later aborts; do not resolve early.

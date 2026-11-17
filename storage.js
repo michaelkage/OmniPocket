@@ -7,6 +7,7 @@ class OmniPocketStorage {
     this.version = 1;
     this.key = "current";
     this.dbPromise = null;
+    this.available = null;
   }
 
   open() {
@@ -35,6 +36,7 @@ class OmniPocketStorage {
           return;
         }
         settled = true;
+        this.available = true;
         db.onversionchange = () => {
           db.close();
           this.dbPromise = null;
@@ -54,6 +56,7 @@ class OmniPocketStorage {
     });
 
     const tracked = attempt.catch(error => {
+      this.available = false;
       // A transient failure must not permanently poison future open attempts.
       if (this.dbPromise === tracked) this.dbPromise = null;
       throw error;
@@ -63,6 +66,30 @@ class OmniPocketStorage {
   }
 
   async load() {
+    // A marked local fallback is newer than the last successful IndexedDB write.
+    // Check it first so a stale durable snapshot cannot resurrect older balances
+    // after a quota error, blocked database, or interrupted write.
+    let fallback = null;
+    try {
+      const candidate = JSON.parse(localStorage.getItem(this.legacyKey) || "null");
+      if (candidate && typeof candidate === "object" && candidate.__omnipocketFallback === true) {
+        fallback = { ...candidate };
+        delete fallback.__omnipocketFallback;
+      }
+    } catch (error) {
+      console.warn("Local OmniPocket fallback could not be read.", error);
+    }
+
+    if (fallback) {
+      try {
+        await this.save(fallback);
+      } catch (error) {
+        // Keep the recovery snapshot available even while IndexedDB is unhealthy.
+        console.warn("Could not restore OmniPocket fallback to IndexedDB.", error);
+      }
+      return fallback;
+    }
+
     const db = await this.open();
     const stored = await this.read(db);
 
@@ -84,7 +111,6 @@ class OmniPocketStorage {
 
     return null;
   }
-
   read(db) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(this.storeName, "readonly");
@@ -105,9 +131,27 @@ class OmniPocketStorage {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(this.storeName, "readwrite");
       tx.objectStore(this.storeName).put(snapshot, this.key);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error || new Error("Could not save OmniPocket data."));
-      tx.onabort = () => reject(tx.error || new Error("OmniPocket save was aborted."));
+      tx.oncomplete = () => {
+        this.available = true;
+        // A successful durable write supersedes any marked local recovery copy.
+        try {
+          const fallback = JSON.parse(localStorage.getItem(this.legacyKey) || "null");
+          if (fallback && fallback.__omnipocketFallback === true) {
+            localStorage.removeItem(this.legacyKey);
+          }
+        } catch (error) {
+          console.warn("Could not clear restored OmniPocket fallback.", error);
+        }
+        resolve();
+      };
+      tx.onerror = () => {
+        this.available = false;
+        reject(tx.error || new Error("Could not save OmniPocket data."));
+      };
+      tx.onabort = () => {
+        this.available = false;
+        reject(tx.error || new Error("OmniPocket save was aborted."));
+      };
     });
   }
 
@@ -117,6 +161,7 @@ class OmniPocketStorage {
       const tx = db.transaction(this.storeName, "readwrite");
       tx.objectStore(this.storeName).delete(this.key);
       tx.oncomplete = () => {
+        this.available = true;
         // The localStorage snapshot is also used as a recovery fallback. Leaving
         // it behind would let a later load migrate cleared data back into IndexedDB.
         try {

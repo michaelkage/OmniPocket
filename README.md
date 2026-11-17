@@ -20,7 +20,7 @@ OmniPocket is a local-first, multi-currency wealth tracker designed to give a si
 
 The financial state is treated as a domain model rather than a collection of UI counters. Transactions describe money movement; account balances are maintained as the current materialized state; reconciliation is recorded as an adjustment rather than silently changing history.
 
-The current persistence adapter uses localStorage for the bootstrap build. The domain model is intentionally separated from the UI so IndexedDB, synchronization, bank integrations, and live FX providers can be introduced without rewriting the product model.
+The current persistence adapter uses IndexedDB as the primary local store, with a one-time migration from the original localStorage snapshot. localStorage remains a marked recovery fallback only when IndexedDB is unavailable or a write fails; a marked fallback takes precedence over an older IndexedDB snapshot on the next load. The domain model is intentionally separated from the UI so the storage and synchronization adapters can evolve without rewriting the product model.
 
 ## Status
 

@@ -106,7 +106,9 @@ assert(app.includes("persistenceReady = false;"), "failed IndexedDB saves must s
 const persistenceBlock = app.slice(app.indexOf("function flushPersistence()"), app.indexOf("function account(id)"));
 assert(persistenceBlock.includes("await storage.save(snapshot);\n        return;"), "healthy IndexedDB writes must return without a synchronous localStorage mirror");
 assert(persistenceBlock.includes("if (persistenceReady)"), "IndexedDB must remain the primary persistence path");
-assert(persistenceBlock.includes("localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));"), "localStorage must remain available as a compatibility fallback");
+assert(persistenceBlock.includes("localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, __omnipocketFallback: true }));"), "localStorage fallback must be marked so it can supersede stale IndexedDB state");
+assert(storage.includes("candidate.__omnipocketFallback === true"), "storage load must detect a newer recovery snapshot before reading IndexedDB");
+assert(storage.includes("this.available = false"), "storage adapter must expose IndexedDB failure state");
 assert(persistenceBlock.indexOf("await storage.save(snapshot);") < persistenceBlock.indexOf("localStorage.setItem(STORAGE_KEY"), "localStorage fallback must only run after IndexedDB is unavailable or fails");
 assert(app.includes("Could not persist OmniPocket state to local storage."), "local fallback failures must be reported independently");
 

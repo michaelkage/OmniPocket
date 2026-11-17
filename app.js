@@ -58,12 +58,13 @@ async function bootstrapStorage() {
   try {
     const loaded = await storage.load();
     state = migrateState(loaded || loadState());
-    persistenceReady = true;
+    persistenceReady = storage.available !== false;
     rebuildBalances();
     bindOmniPocketBus();
     OmniPocketEngine.recordDailySnapshot(state);
     if (!loaded) await storage.save(state);
   } catch (error) {
+    persistenceReady = false;
     console.warn("IndexedDB unavailable; using local fallback.", error);
     state = loadState();
   }
@@ -253,7 +254,7 @@ function flushPersistence() {
     // localStorage is a compatibility/recovery path only when IndexedDB is
     // unavailable. It is never written during healthy IndexedDB operation.
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, __omnipocketFallback: true }));
     } catch (error) {
       console.warn("Could not persist OmniPocket state to local storage.", error);
     }
