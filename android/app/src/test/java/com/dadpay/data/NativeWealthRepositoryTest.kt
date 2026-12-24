@@ -35,6 +35,28 @@ class NativeWealthRepositoryTest {
     }
 
     @Test
+    fun createsMonthlyCategoryBudgetAndRejectsDuplicate() {
+        val withBudget = NativeWealthJsonMutations.appendBudget(fixture, "Food", "2026-12", 50000.0, "ngn")
+        val data = kotlinx.serialization.json.Json.parseToJsonElement(withBudget).jsonObject.getValue("data").jsonObject
+        val budget = data.getValue("budgets").jsonArray.single().jsonObject
+        assertEquals("Food", budget.getValue("category").jsonPrimitive.content)
+        assertEquals("NGN", budget.getValue("currency").jsonPrimitive.content)
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWealthJsonMutations.appendBudget(withBudget, "food", "2026-12", 60000.0, "NGN")
+        }
+    }
+
+    @Test
+    fun rejectsInvalidBudgetMonthAndLimit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWealthJsonMutations.appendBudget(fixture, "Food", "December", 500.0, "NGN")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWealthJsonMutations.appendBudget(fixture, "Food", "2026-12", 0.0, "NGN")
+        }
+    }
+
+    @Test
     fun statementImportSkipsDuplicateRowsAndPreservesBackupMetadata() {
         val row = StatementRow("2026-12-24", "Coffee shop", 1200.0, "NGN", "expense", "Food")
         val result = NativeWealthJsonMutations.importStatementRows(fixture, "cash", listOf(row, row))
