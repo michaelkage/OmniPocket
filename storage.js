@@ -231,6 +231,26 @@ class OmniPocketStorage {
   }
 
   async load() {
+    // A marked local fallback represents a write that could not be committed
+    // to IndexedDB. It must take precedence over an older normalized snapshot.
+    let fallback = null;
+    try {
+      fallback = JSON.parse(localStorage.getItem(this.legacyKey) || "null");
+    } catch (error) {
+      console.warn("OmniPocket recovery snapshot could not be parsed; leaving it untouched.", error);
+    }
+    if (fallback?.__omnipocketFallback) {
+      const { __omnipocketFallback, ...recovered } = fallback;
+      try {
+        await this.save(recovered);
+        return recovered;
+      } catch (error) {
+        console.warn("OmniPocket is using its local recovery snapshot until IndexedDB is writable.", error);
+        this.available = false;
+        return recovered;
+      }
+    }
+
     const db = await this.open();
     const normalized = await this._readNormalized(db);
     if (normalized) return normalized;
