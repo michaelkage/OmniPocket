@@ -40,6 +40,7 @@ data class OmniPocketBackupPreview(
     val goalCount: Int,
     val currencies: List<String>,
     val netWorth: Double,
+    val unvaluedCurrencies: List<String>,
     val accountBalances: List<AccountBalancePreview>,
     val goalProgress: List<GoalProgressPreview>
 )
@@ -109,6 +110,8 @@ object OmniPocketBackupParser {
             fxRates = rates
         )
         val balances = FinancialEngine.balancesAt(state)
+        val unvaluedCurrencies = accounts.filterNot { it.archived }.map { it.currency }.distinct()
+            .filterNot { hasValuationRate(it, baseCurrency, baseCurrency, rates) }.sorted()
         val accountBalances = balances.map { row ->
             AccountBalancePreview(row.account.name, row.account.currency, row.balance)
         }
@@ -142,9 +145,30 @@ object OmniPocketBackupParser {
             goalCount = goals.size,
             currencies = accounts.map { it.currency }.distinct().sorted(),
             netWorth = FinancialEngine.netWorth(state, balances),
+            unvaluedCurrencies = unvaluedCurrencies,
             accountBalances = accountBalances,
             goalProgress = goalProgress
         )
+    }
+
+    private fun hasValuationRate(
+        from: String,
+        to: String,
+        base: String,
+        rates: Map<String, Map<String, Double>>
+    ): Boolean {
+        if (from == to) return true
+        fun positive(value: Double?) = value != null && value.isFinite() && value > 0.0
+        if (positive(rates[from]?.get(to)) || positive(rates[to]?.get(from))) return true
+        if (from != base && to != base) {
+            val sourceToBase = positive(rates[from]?.get(base))
+            val baseToTarget = positive(rates[base]?.get(to))
+            if (sourceToBase && baseToTarget) return true
+            val baseToSource = positive(rates[base]?.get(from))
+            val targetToBase = positive(rates[to]?.get(base))
+            if (baseToSource && targetToBase) return true
+        }
+        return false
     }
 
     private fun JsonElement?.stringValue(): String? =
