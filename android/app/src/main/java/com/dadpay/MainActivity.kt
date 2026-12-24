@@ -271,6 +271,37 @@ private fun OmniPocketApp() {
                         }
                     }
                 },
+                onEditTransaction = { id, draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                wealthRepository.updateTransactionInStoredBackup(
+                                    id, draft.accountId, draft.type, draft.amount,
+                                    draft.date, draft.category, draft.note
+                                )
+                            }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Transaction updated on this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not update transaction.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onDeleteTransaction = { id ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { wealthRepository.deleteTransactionFromStoredBackup(id) }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Transaction deleted from this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not delete transaction.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
                 onAddGoal = { draft ->
                     val current = backupRaw
                     if (current == null) {
