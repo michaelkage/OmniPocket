@@ -71,6 +71,6 @@ class FinancialEngineTest {
         )
         assertEquals(0.5, FinancialEngine.convert(state, 750.0, "NGN", "USD"), 0.0001)
         assertEquals(0.0006, FinancialEngine.rate(state, "NGN", "EUR"), 0.0000001)
-        assertEquals(0.0000004, FinancialEngine.rate(state, "USD", "EUR"), 0.00000001)
+        assertEquals(0.9, FinancialEngine.rate(state, "USD", "EUR"), 0.0000001)
     }
 }
