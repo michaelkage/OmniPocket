@@ -203,12 +203,10 @@ private fun OmniPocketApp() {
                         scope.launch {
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
-                                    val updated = wealthRepository.appendTransaction(
-                                        current, draft.accountId, draft.type, draft.amount,
+                                    wealthRepository.addTransactionToStoredBackup(
+                                        draft.accountId, draft.type, draft.amount,
                                         draft.date, draft.category, draft.note
                                     )
-                                    wealthRepository.saveBackup(updated)
-                                    updated
                                 }
                             }
                             result.onSuccess { updated ->
@@ -228,11 +226,9 @@ private fun OmniPocketApp() {
                         scope.launch {
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
-                                    val updated = wealthRepository.appendGoal(
-                                        current, draft.name, draft.target, draft.currency, draft.accountIds
+                                    wealthRepository.addGoalToStoredBackup(
+                                        draft.name, draft.target, draft.currency, draft.accountIds
                                     )
-                                    wealthRepository.saveBackup(updated)
-                                    updated
                                 }
                             }
                             result.onSuccess { updated ->
