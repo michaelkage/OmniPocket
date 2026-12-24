@@ -15,3 +15,9 @@ data class NativeGoalDraft(
     val currency: String,
     val accountIds: List<String>
 )
+
+data class NativeAccountDraft(
+    val name: String,
+    val currency: String,
+    val openingBalance: Double
+)
