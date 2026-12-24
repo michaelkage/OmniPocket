@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,7 @@ import com.dadpay.data.PreferencesRepository
 import com.dadpay.data.OmniPocketBackupParser
 import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.StatementCsvParser
+import com.dadpay.data.NativeWealthRepository
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -62,8 +64,13 @@ private fun OmniPocketApp() {
     val context = LocalContext.current
     val navController = rememberNavController()
     val repository = remember { PreferencesRepository(context.applicationContext) }
+    val wealthRepository = remember { NativeWealthRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
+    var backupRaw by remember { mutableStateOf<String?>(null) }
+    val backupPreview = remember(backupRaw) { backupRaw?.let { runCatching { OmniPocketBackupParser.parse(it) }.getOrNull() } }
+    LaunchedEffect(Unit) {
+        backupRaw = withContext(Dispatchers.IO) { runCatching { wealthRepository.readBackup() }.getOrNull() }
+    }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -73,9 +80,11 @@ private fun OmniPocketApp() {
                             ?: error("Could not read the selected backup file.")
                     }
                     OmniPocketBackupParser.parse(raw)
+                    withContext(Dispatchers.IO) { wealthRepository.saveBackup(raw) }
+                    raw
                 }
-                result.onSuccess { preview ->
-                    backupPreview = preview
+                result.onSuccess { savedRaw ->
+                    backupRaw = savedRaw
                     navController.navigate("home") {
                         popUpTo("home") { inclusive = true }
                         launchSingleTop = true
