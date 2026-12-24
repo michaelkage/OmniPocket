@@ -45,6 +45,30 @@ class OmniPocketBackupParserTest {
     }
 
     @Test
+    fun calculatesMonthlyCategoryBudgetFromEffectiveExpensesOnly() {
+        val raw = """{
+            "format":"omnipocket-backup","version":2,
+            "data":{
+                "settings":{"baseCurrency":"NGN"},
+                "accounts":[{"id":"cash","name":"Cash","currency":"NGN","openingBalance":100000}],
+                "transactions":[
+                    {"id":"food1","date":"2026-12-02","type":"expense","amount":12000,"currency":"NGN","sourceAccountId":"cash","category":"Food","status":"recorded"},
+                    {"id":"food2","date":"2026-12-10","type":"expense","amount":8000,"currency":"NGN","sourceAccountId":"cash","category":"Food","status":"recorded"},
+                    {"id":"pending","date":"2026-12-11","type":"expense","amount":9000,"currency":"NGN","sourceAccountId":"cash","category":"Food","bankStatus":"pending"},
+                    {"id":"other","date":"2026-12-12","type":"expense","amount":5000,"currency":"NGN","sourceAccountId":"cash","category":"Transport","status":"recorded"},
+                    {"id":"last-month","date":"2026-11-30","type":"expense","amount":4000,"currency":"NGN","sourceAccountId":"cash","category":"Food","status":"recorded"}
+                ],
+                "goals":[],
+                "budgets":[{"id":"food-dec","category":"Food","month":"2026-12","currency":"NGN","amount":40000}]
+            }
+        }"""
+        val budget = OmniPocketBackupParser.parse(raw).budgets.single()
+        assertEquals("Food", budget.category)
+        assertEquals(20000.0, budget.spent, 0.0001)
+        assertEquals(50.0, budget.percentage, 0.0001)
+    }
+
+    @Test
     fun rejectsFilesThatAreNotOmniPocketBackups() {
         assertThrows(IllegalArgumentException::class.java) {
             OmniPocketBackupParser.parse("""{"format":"other","data":{}}""")
