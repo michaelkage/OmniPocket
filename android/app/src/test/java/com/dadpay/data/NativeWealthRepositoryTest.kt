@@ -54,6 +54,22 @@ class NativeWealthRepositoryTest {
     }
 
     @Test
+    fun addsAccountWithOpeningBalanceAndCanArchiveIt() {
+        val withAccount = NativeWealthJsonMutations.appendAccount(fixture, "Savings", "usd", 150.0)
+        val parsed = kotlinx.serialization.json.Json.parseToJsonElement(withAccount).jsonObject
+        val accounts = parsed.getValue("data").jsonObject.getValue("accounts").jsonArray
+        val created = accounts.last().jsonObject
+        assertEquals("USD", created.getValue("currency").jsonPrimitive.content)
+        assertEquals("150.0", created.getValue("openingBalance").jsonPrimitive.content)
+        val archived = NativeWealthJsonMutations.setAccountArchived(
+            withAccount, created.getValue("id").jsonPrimitive.content, true
+        )
+        val archivedRow = kotlinx.serialization.json.Json.parseToJsonElement(archived).jsonObject
+            .getValue("data").jsonObject.getValue("accounts").jsonArray.last().jsonObject
+        assertEquals("true", archivedRow.getValue("archived").jsonPrimitive.content)
+    }
+
+    @Test
     fun rejectsEntriesForArchivedAccounts() {
         assertThrows(IllegalArgumentException::class.java) {
             repository.appendTransaction(fixture.replace("\"archived\":false", "\"archived\":true"), "cash", "expense", 10.0, "2026-12-24", "Food", "")
