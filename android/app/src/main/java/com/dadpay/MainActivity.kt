@@ -50,13 +50,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            DadPayTheme { DadPayApp() }
+            DadPayTheme { OmniPocketApp() }
         }
     }
 }
 
 @Composable
-private fun DadPayApp() {
+private fun OmniPocketApp() {
     val context = LocalContext.current
     val navController = rememberNavController()
     val repository = remember { PreferencesRepository(context.applicationContext) }
