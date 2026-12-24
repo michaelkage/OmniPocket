@@ -21,3 +21,10 @@ data class NativeAccountDraft(
     val currency: String,
     val openingBalance: Double
 )
+
+data class NativeBudgetDraft(
+    val category: String,
+    val month: String,
+    val amount: Double,
+    val currency: String
+)
