@@ -179,13 +179,13 @@ internal object NativeWealthJsonMutations {
             val row = element.jsonObject
             if (row["id"]?.jsonPrimitive?.contentOrNull == id) {
                 found = true
-                var next = row + mapOf(
+                var next = JsonObject(row + mapOf(
                     "date" to JsonPrimitive(date),
                     "type" to JsonPrimitive(type),
                     "amount" to JsonPrimitive(amount),
                     "currency" to JsonPrimitive(currency),
                     "sourceAccountId" to JsonPrimitive(accountId)
-                )
+                ))
                 next = if (category.isBlank()) JsonObject(next - "category") else JsonObject(next + ("category" to JsonPrimitive(category.trim())))
                 next = if (note.isBlank()) JsonObject(next - "note") else JsonObject(next + ("note" to JsonPrimitive(note.trim())))
                 next
