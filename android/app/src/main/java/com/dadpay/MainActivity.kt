@@ -1,0 +1,273 @@
+package com.dadpay
+
+import android.Manifest
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.dadpay.data.PreferencesRepository
+import com.dadpay.models.BankType
+import com.dadpay.models.Beneficiary
+import com.dadpay.models.TransactionMode
+import com.dadpay.telecom.SimRouter
+import com.dadpay.telecom.UssdEngine
+import com.dadpay.ui.screens.AmountScreen
+import com.dadpay.ui.screens.BeneficiaryScreen
+import com.dadpay.ui.screens.HomeScreen
+import com.dadpay.ui.screens.NewRecipientScreen
+import com.dadpay.ui.screens.SetupScreen
+import com.dadpay.ui.theme.DadPayOffWhite
+import com.dadpay.ui.theme.DadPayTheme
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            DadPayTheme { DadPayApp() }
+        }
+    }
+}
+
+@Composable
+private fun DadPayApp() {
+    val context = LocalContext.current
+    val navController = rememberNavController()
+    val repository = remember { PreferencesRepository(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+
+    val beneficiaries by repository.beneficiaries.collectAsState(initial = emptyList())
+    val preferredSimId by repository.preferredSimId.collectAsState(initial = null)
+
+    var permissionRefresh by remember { mutableIntStateOf(0) }
+    val callPermissionGranted = remember(permissionRefresh) {
+        SimRouter.hasCallPermission(context)
+    }
+    val phoneStatePermissionGranted = remember(permissionRefresh) {
+        SimRouter.hasPhoneStatePermission(context)
+    }
+    val sims = remember(permissionRefresh) {
+        SimRouter.getAvailableSims(context)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        permissionRefresh += 1
+    }
+
+    fun dial(code: String, targetSubscriptionId: Int? = preferredSimId) {
+        when (val result = SimRouter.dialUssd(context, code, targetSubscriptionId)) {
+            is SimRouter.DialResult.Started -> {
+                if (targetSubscriptionId != null && !result.preferredSimApplied) {
+                    Toast.makeText(
+                        context,
+                        "Requested SIM could not be selected. Android will use its default SIM.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            SimRouter.DialResult.PermissionRequired -> {
+                Toast.makeText(
+                    context,
+                    "Allow phone permissions in Setup before dialing.",
+                    Toast.LENGTH_LONG
+                ).show()
+                navController.navigate("setup")
+            }
+            SimRouter.DialResult.NoTelephonyHandler -> {
+                Toast.makeText(context, "No phone calling app is available.", Toast.LENGTH_LONG).show()
+            }
+            SimRouter.DialResult.Failed -> {
+                Toast.makeText(context, "DadPay could not start this USSD call.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    NavHost(
+        navController = navController,
+        startDestination = "home",
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DadPayOffWhite)
+            .safeDrawingPadding()
+    ) {
+        composable("home") {
+            HomeScreen(
+                onSetup = { navController.navigate("setup") },
+                onSendMoney = { navController.navigate("beneficiaries") },
+                onTopUpKuda = {
+                    navController.navigate(amountRoute(TransactionMode.KUDA_TOPUP))
+                },
+                sims = sims,
+                preferredSimId = preferredSimId,
+                onDial = { code -> dial(code) },
+                onDialOnSim = { code, subscriptionId -> dial(code, subscriptionId) }
+            )
+        }
+
+        composable("beneficiaries") {
+            BeneficiaryScreen(
+                beneficiaries = beneficiaries,
+                onBack = { navController.popBackStack() },
+                onNewRecipient = { navController.navigate("new-recipient") },
+                onSelect = { person ->
+                    navController.navigate(
+                        amountRoute(
+                            mode = UssdEngine.modeForBank(person.bankType),
+                            accountNumber = person.accountNumber,
+                            recipientName = person.name,
+                            bankType = person.bankType.name
+                        )
+                    )
+                }
+            )
+        }
+
+        composable("new-recipient") {
+            NewRecipientScreen(
+                onBack = { navController.popBackStack() },
+                onContinue = { accountNumber, bankType, name ->
+                    if (name.isNotBlank()) {
+                        scope.launch {
+                            repository.addBeneficiary(
+                                Beneficiary(
+                                    name = name,
+                                    accountNumber = accountNumber,
+                                    bankType = bankType
+                                )
+                            )
+                        }
+                    }
+                    navController.navigate(
+                        amountRoute(
+                            mode = UssdEngine.modeForBank(bankType),
+                            accountNumber = accountNumber,
+                            recipientName = name.ifBlank { "New account" },
+                            bankType = bankType.name
+                        )
+                    ) {
+                        popUpTo("new-recipient") { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = "amount/{mode}/{accountNumber}/{recipientName}/{bankType}",
+            arguments = listOf(
+                navArgument("mode") { type = NavType.StringType },
+                navArgument("accountNumber") { type = NavType.StringType },
+                navArgument("recipientName") { type = NavType.StringType },
+                navArgument("bankType") { type = NavType.StringType }
+            )
+        ) { entry ->
+            val mode = runCatching {
+                TransactionMode.valueOf(entry.arguments?.getString("mode").orEmpty())
+            }.getOrDefault(TransactionMode.KUDA_TOPUP)
+            val accountNumber = entry.arguments?.getString("accountNumber")
+                ?.takeUnless { it == "-" }
+            val recipientName = entry.arguments?.getString("recipientName")
+                ?.takeUnless { it == "-" }
+            val bankType = entry.arguments?.getString("bankType")
+                ?.takeUnless { it == "-" }
+            val bankLabel = when (bankType) {
+                BankType.GTBANK.name -> "GTBank"
+                BankType.OTHER_BANK.name -> "Other Bank"
+                else -> null
+            }
+
+            AmountScreen(
+                mode = mode,
+                accountNumber = accountNumber,
+                recipientName = recipientName,
+                bankLabel = bankLabel,
+                onBack = { navController.popBackStack() },
+                onDial = { amount ->
+                    try {
+                        val code = UssdEngine.buildTransaction(
+                            mode = mode,
+                            amount = amount,
+                            accountNumber = accountNumber
+                        )
+                        dial(code)
+                    } catch (error: IllegalArgumentException) {
+                        Toast.makeText(
+                            context,
+                            error.message ?: "Check the amount and try again.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            )
+        }
+
+        composable("setup") {
+            SetupScreen(
+                callPermissionGranted = callPermissionGranted,
+                phoneStatePermissionGranted = phoneStatePermissionGranted,
+                sims = sims,
+                preferredSimId = preferredSimId,
+                beneficiaries = beneficiaries,
+                onBack = { navController.popBackStack() },
+                onRequestPermissions = {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.CALL_PHONE,
+                            Manifest.permission.READ_PHONE_STATE
+                        )
+                    )
+                },
+                onSelectSim = { id ->
+                    scope.launch {
+                        if (id < 0) repository.clearPreferredSim()
+                        else repository.setPreferredSim(id)
+                    }
+                },
+                onAddBeneficiary = { name, account, bank ->
+                    scope.launch {
+                        repository.addBeneficiary(
+                            Beneficiary(name = name, accountNumber = account, bankType = bank)
+                        )
+                    }
+                },
+                onDeleteBeneficiary = { id ->
+                    scope.launch { repository.deleteBeneficiary(id) }
+                }
+            )
+        }
+    }
+}
+
+private fun amountRoute(
+    mode: TransactionMode,
+    accountNumber: String = "-",
+    recipientName: String = "-",
+    bankType: String = "-"
+): String {
+    return "amount/" +
+        Uri.encode(mode.name) + "/" +
+        Uri.encode(accountNumber) + "/" +
+        Uri.encode(recipientName) + "/" +
+        Uri.encode(bankType)
+}
