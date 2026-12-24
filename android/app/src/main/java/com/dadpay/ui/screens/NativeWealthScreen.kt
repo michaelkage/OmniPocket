@@ -54,6 +54,7 @@ import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
+import com.dadpay.data.NativeBudgetDraft
 import com.dadpay.data.GoalProgressPreview
 import com.dadpay.ui.theme.DadPayCharcoal
 import com.dadpay.ui.theme.DadPayEmerald
@@ -85,6 +86,7 @@ fun NativeWealthScreen(
     onEditTransaction: (String, NativeTransactionDraft) -> Unit,
     onDeleteTransaction: (String) -> Unit,
     onAddGoal: (NativeGoalDraft) -> Unit,
+    onAddBudget: (NativeBudgetDraft) -> Unit,
     onBanking: () -> Unit,
     onSetup: () -> Unit
 ) {
@@ -129,7 +131,7 @@ fun NativeWealthScreen(
             WealthTab.OVERVIEW -> OverviewContent(preview, onImportBackup, onBanking)
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup, onAddAccount, onToggleAccountArchive)
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction, onEditTransaction, onDeleteTransaction)
-            WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal)
+            WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
@@ -372,28 +374,47 @@ private fun ActivityContent(
 private fun GoalsContent(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
-    onAddGoal: (NativeGoalDraft) -> Unit
+    onAddGoal: (NativeGoalDraft) -> Unit,
+    onAddBudget: (NativeBudgetDraft) -> Unit
 ) {
     if (preview == null) return EmptySection("Make room for big plans.", "Your savings goals and progress will appear here after backup import.", onImportBackup)
     var showAddDialog by remember { mutableStateOf(false) }
+    var showBudgetDialog by remember { mutableStateOf(false) }
+    val activeAccounts = preview.accountBalances.filterNot { it.archived }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Your goals", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
-                Text(preview.goalProgress.size.toString() + " GOALS", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = DadPayMuted)
+                Text("Goals & budgets", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text(preview.goalProgress.size.toString() + " GOALS · " + preview.budgets.size + " BUDGETS", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = DadPayMuted)
             }
-            Button(onClick = { showAddDialog = true }, enabled = preview.accountBalances.any { !it.archived }) { Text("Create") }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(onClick = { showAddDialog = true }, enabled = activeAccounts.isNotEmpty()) { Text("Goal +") }
+                OutlinedButton(onClick = { showBudgetDialog = true }, enabled = activeAccounts.isNotEmpty()) { Text("Budget +") }
+            }
         }
         LazyColumn(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { SectionHeading("Savings goals", "GOALS") }
+            if (preview.goalProgress.isEmpty()) item { Text("No savings goals yet.", color = DadPayMuted, fontSize = 12.sp) }
             items(preview.goalProgress) { GoalRow(it, expanded = true) }
+            item { SectionHeading("Monthly category budgets", "SPENDING LIMITS") }
+            if (preview.budgets.isEmpty()) item { Text("Set a limit for categories like Food, Transport or Subscriptions.", color = DadPayMuted, fontSize = 12.sp) }
+            items(preview.budgets) { BudgetRow(it) }
             item { Spacer(Modifier.height(16.dp)) }
         }
     }
     if (showAddDialog) {
         GoalEntryDialog(
-            accounts = preview.accountBalances.filterNot { it.archived },
+            accounts = activeAccounts,
             onDismiss = { showAddDialog = false },
             onSave = { draft -> onAddGoal(draft); showAddDialog = false }
+        )
+    }
+    if (showBudgetDialog) {
+        BudgetEntryDialog(
+            accounts = activeAccounts,
+            defaultCurrency = preview.baseCurrency,
+            onDismiss = { showBudgetDialog = false },
+            onSave = { draft -> onAddBudget(draft); showBudgetDialog = false }
         )
     }
 }
@@ -660,6 +681,83 @@ private fun TransactionEntryDialog(
                 }
             }) { Text(if (initial == null) "Save transaction" else "Save changes") }
             }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun BudgetRow(budget: com.dadpay.data.BudgetProgressPreview) {
+    val overBudget = budget.spent > budget.limit
+    val progress = (budget.spent / budget.limit).coerceIn(0.0, 1.0).toFloat()
+    Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(budget.category, fontWeight = FontWeight.SemiBold, color = DadPayCharcoal, fontSize = 14.sp)
+                    Text(budget.month + " · " + budget.currency, color = DadPayMuted, fontSize = 10.sp)
+                }
+                Text(
+                    if (overBudget) "Over limit" else String.format(Locale.getDefault(), "%.0f%% used", budget.percentage),
+                    color = if (overBudget) MaterialTheme.colorScheme.error else DadPayEmerald,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE8EEE8))) {
+                Box(Modifier.fillMaxWidth(progress).height(7.dp).clip(RoundedCornerShape(8.dp)).background(if (overBudget) DadPayOrange else DadPayEmerald))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(budget.currency + " " + money(budget.spent) + " spent", color = DadPayCharcoal, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text("of " + budget.currency + " " + money(budget.limit), color = DadPayMuted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetEntryDialog(
+    accounts: List<AccountBalancePreview>,
+    defaultCurrency: String,
+    onDismiss: () -> Unit,
+    onSave: (NativeBudgetDraft) -> Unit
+) {
+    var category by remember { mutableStateOf("") }
+    var month by remember { mutableStateOf(java.time.YearMonth.now().toString()) }
+    var amount by remember { mutableStateOf("") }
+    var currency by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.currency ?: defaultCurrency) }
+    var currencyMenu by remember { mutableStateOf(false) }
+    var validation by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set monthly budget") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = category, onValueChange = { category = it; validation = null }, label = { Text("Category (e.g. Food)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = month, onValueChange = { month = it; validation = null }, label = { Text("Month (YYYY-MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = amount, onValueChange = { amount = it; validation = null }, label = { Text("Spending limit") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedButton(onClick = { currencyMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Currency · " + currency) }
+                    DropdownMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
+                        accounts.map { it.currency }.distinct().forEach { code ->
+                            DropdownMenuItem(text = { Text(code) }, onClick = { currency = code; currencyMenu = false })
+                        }
+                    }
+                }
+                Text("Spending is calculated from recorded expenses in this category, month and currency.", color = DadPayMuted, fontSize = 11.sp)
+                validation?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val parsed = amount.toDoubleOrNull()
+                when {
+                    category.isBlank() -> validation = "Enter a category."
+                    !month.matches(Regex("\\d{4}-\\d{2}")) || runCatching { java.time.YearMonth.parse(month) }.isFailure -> validation = "Use a valid YYYY-MM month."
+                    parsed == null || !parsed.isFinite() || parsed <= 0.0 -> validation = "Enter a limit greater than zero."
+                    else -> onSave(NativeBudgetDraft(category.trim(), month, parsed, currency))
+                }
+            }) { Text("Create budget") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
