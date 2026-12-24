@@ -8,7 +8,7 @@ The native client uses a restrained, editorial wealth interface rather than a ge
 - Dark tokens are also defined in the shared web theme: background `#121414`, surface `#1C1F1F`, text `#ECEDED`, accent `#4E8F6C`, muted `#A5AAA6`, border `#414644`, and danger `#E07B70`; native dark-mode wiring is not enabled yet.
 - Keep the warm danger colour semantic for spending/errors; do not use it as a general accent.
 - Mirror the shared `theme.tokens.json` 8dp baseline grid and Material typography scale for display, headline, title, body and label roles. Android currently uses the platform system font; bundling the shared Roboto Flex font and enabling the dark token set are follow-up polish tasks.
-- Compact 4dp card/control geometry from the existing web shape tokens, clear section hierarchy, and a six-destination native navigation.
+- Compact 4dp card/control geometry from the existing web shape tokens, clear section hierarchy, and a seven-destination native navigation.
 - Currency is part of the product identity: the active base currency determines the primary amount mark (for example NGN ₦, USD $, GBP £, EUR €); secondary currencies retain their own symbols. The mark is a restrained editorial cue, not wallpaper or decorative noise.
 - Income and spending use consistent semantic colour and directional cues.
 - No decorative chart pretending to represent account history; historical charts will appear only when dated balance history is available.
@@ -29,6 +29,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 - Accounts: active and archived balances, account creation with opening balance and currency, plus archive/restore controls.
 - Activity: transaction history with all / income / spending filters, searchable descriptions/categories/accounts/dates, local income and spending entry, tap-to-edit supported income/expense entries, and confirmed deletion from the local working copy.
 - Calendar & recurring: month grid with recorded ledger activity visually distinguished from planned occurrences; recurring salary, rent, subscriptions and bills support weekly, monthly and yearly cadence, optional end dates, and explicit Mark posted actions. Planned items never change balances until posted. Posting writes an idempotency key to the ledger and advances the next due date, preserving month-end anchors (for example the 31st remains the 31st where possible).
+- Statistics: monthly income/spending/net cash flow and current-month category spending are derived from effective dated transactions. Currency conversion is included only when the transaction has a usable rate or override. Historical net-worth lines use saved, base-currency daily snapshots only; no generated or interpolated balances are plotted. With no snapshots, the screen explains why no history chart is available.
 - Goals & budgets: savings-goal progress, monthly category budgets, spending-to-limit progress, over-budget state, and local creation. Budget progress is calculated from effective expense transactions matching category, month and currency.
 - Import & sync: OmniPocket JSON backup selection, CSV statement staging, destination-account mapping, currency checks, explicit confirmation, duplicate suppression and local-first sync status.
 - Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
@@ -51,4 +52,4 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 3. Expand CSV import with bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation.
 4. Define a sync provider contract and implement authenticated sync against the existing OmniPocket backend only after auth, conflict resolution, idempotency and encryption decisions are reviewed.
 5. Add fixtures shared with the web ledger and parity tests for all money-moving calculations.
-6. Build proper financial statistics and historical charts from real dated ledger records, then complete TalkBack, font-scale, dark-theme and device-size testing.
+6. Complete TalkBack, font-scale, dark-theme and device-size testing, then validate historical snapshots against the web ledger and expand reporting filters.
