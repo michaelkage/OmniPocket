@@ -55,18 +55,28 @@ function loadState() {
 }
 
 async function bootstrapStorage() {
+  let domainStateLoaded = false;
   try {
     const loaded = await storage.load();
     state = migrateState(loaded || loadState());
-    persistenceReady = storage.available !== false;
+    domainStateLoaded = true;
+    persistenceReady = true;
     rebuildBalances();
     bindOmniPocketBus();
     OmniPocketEngine.recordDailySnapshot(state);
-    if (!loaded) await storage.save(state);
+    // Always persist the normalized domain shape, including one-time migration
+    // from the prior monolithic IndexedDB snapshot.
+    await storage.save(state);
   } catch (error) {
-    persistenceReady = false;
-    console.warn("IndexedDB unavailable; using local fallback.", error);
-    state = loadState();
+    if (error?.code === "OMNI_CONFLICT") {
+      showStorageConflict("Another tab saved a newer ledger. Reload this tab to load the latest data.");
+    } else {
+      console.warn("IndexedDB unavailable; using local fallback.", error);
+      persistenceReady = false;
+      // Preserve a successfully loaded IndexedDB snapshot if normalization
+      // failed; never replace it with an empty localStorage fallback.
+      if (!domainStateLoaded) state = loadState();
+    }
   }
   render();
 }
