@@ -1,11 +1,35 @@
 package com.dadpay.data
 
+import com.omnipocket.android.finance.FinanceAccount
+import com.omnipocket.android.finance.FinanceGoal
+import com.omnipocket.android.finance.FinanceState
+import com.omnipocket.android.finance.FinanceTransaction
+import com.omnipocket.android.finance.FinancialEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.booleanOrNull
+
+data class AccountBalancePreview(
+    val name: String,
+    val currency: String,
+    val balance: Double
+)
+
+data class GoalProgressPreview(
+    val name: String,
+    val currency: String,
+    val current: Double,
+    val target: Double,
+    val percentage: Double
+)
 
 data class OmniPocketBackupPreview(
     val version: Int,
@@ -14,41 +38,128 @@ data class OmniPocketBackupPreview(
     val accountNames: List<String>,
     val transactionCount: Int,
     val goalCount: Int,
-    val currencies: List<String>
+    val currencies: List<String>,
+    val netWorth: Double,
+    val accountBalances: List<AccountBalancePreview>,
+    val goalProgress: List<GoalProgressPreview>
 )
 
 /**
  * Read-only parser for OmniPocket's documented JSON backup envelope.
- * This deliberately previews first; it never overwrites local financial data.
+ * It uses the Kotlin ledger parity layer to calculate a preview and never
+ * overwrites local financial data.
  */
 object OmniPocketBackupParser {
     fun parse(raw: String): OmniPocketBackupPreview {
         val root = Json.parseToJsonElement(raw).jsonObject
-        require(root["format"]?.jsonPrimitive?.contentOrNull == "omnipocket-backup") {
+        require(root["format"].stringValue() == "omnipocket-backup") {
             "This file is not an OmniPocket backup."
         }
-        val data = root["data"]?.jsonObject
+        val data = root["data"] as? JsonObject
             ?: throw IllegalArgumentException("Backup data is missing.")
-        val settings = data["settings"]?.jsonObject
-        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
-        val transactions = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
-        val goals = data["goals"] as? JsonArray ?: JsonArray(emptyList())
+        val settings = data["settings"] as? JsonObject
+        val baseCurrency = settings?.get("baseCurrency").stringValue() ?: "NGN"
+        val accountRows = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val transactionRows = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        val goalRows = data["goals"] as? JsonArray ?: JsonArray(emptyList())
 
-        val names = accounts.mapNotNull { row ->
-            row.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val accounts = accountRows.mapIndexed { index, element ->
+            val row = element.jsonObject
+            FinanceAccount(
+                id = row["id"].stringValue() ?: "account-$index",
+                name = row["name"].stringValue() ?: "Unnamed account",
+                currency = row["currency"].stringValue() ?: baseCurrency,
+                openingBalance = row["openingBalance"].doubleValue()
+                    ?: row["balance"].doubleValue() ?: 0.0,
+                archived = row["archived"].booleanValue() ?: false
+            )
         }
-        val currencies = accounts.mapNotNull { row ->
-            row.jsonObject["currency"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        }.distinct().sorted()
+
+        val transactions = transactionRows.mapIndexed { index, element ->
+            val row = element.jsonObject
+            FinanceTransaction(
+                id = row["id"].stringValue() ?: "transaction-$index",
+                date = row["date"].stringValue() ?: "0000-00-00",
+                createdAt = row["createdAt"].longValue() ?: 0L,
+                type = row["type"].stringValue() ?: "",
+                amount = row["amount"].doubleValue() ?: 0.0,
+                currency = row["currency"].stringValue() ?: baseCurrency,
+                sourceAccountId = row["sourceAccountId"].stringValue(),
+                destinationAccountId = row["destinationAccountId"].stringValue(),
+                receivedAmount = row["receivedAmount"].doubleValue(),
+                fxRate = row["fxRate"].doubleValue(),
+                status = row["status"].stringValue(),
+                bankStatus = row["bankStatus"].stringValue(),
+                adjustmentSign = row["adjustmentSign"].intValue(),
+                category = row["category"].stringValue()
+            )
+        }
+
+        val fx = settings?.get("fx") as? JsonObject
+        val ratesObject = fx?.get("rates") as? JsonObject
+        val rates = ratesObject?.mapValues { (_, value) ->
+            (value as? JsonObject)?.mapNotNull { (target, quote) ->
+                quote.doubleValue()?.let { target to it }
+            }?.toMap() ?: emptyMap()
+        } ?: emptyMap()
+
+        val state = FinanceState(
+            baseCurrency = baseCurrency,
+            accounts = accounts,
+            transactions = transactions,
+            fxRates = rates
+        )
+        val balances = FinancialEngine.balancesAt(state)
+        val accountBalances = balances.map { row ->
+            AccountBalancePreview(row.account.name, row.account.currency, row.balance)
+        }
+        val goals = goalRows.mapIndexed { index, element ->
+            val row = element.jsonObject
+            FinanceGoal(
+                id = row["id"].stringValue() ?: "goal-$index",
+                currency = row["currency"].stringValue() ?: baseCurrency,
+                target = row["target"].doubleValue() ?: 0.0,
+                accountIds = (row["accountIds"] as? JsonArray)?.mapNotNull { it.stringValue() } ?: emptyList()
+            )
+        }
+        val goalProgress = goals.mapIndexed { index, goal ->
+            val row = goalRows[index].jsonObject
+            val progress = FinancialEngine.goalProgress(state, goal, balances)
+            GoalProgressPreview(
+                name = row["name"].stringValue() ?: ("Goal " + (index + 1)),
+                currency = goal.currency,
+                current = progress.current,
+                target = progress.target,
+                percentage = progress.percentage
+            )
+        }
 
         return OmniPocketBackupPreview(
-            version = root["version"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 1,
-            exportedAt = root["exportedAt"]?.jsonPrimitive?.contentOrNull,
-            baseCurrency = settings?.get("baseCurrency")?.jsonPrimitive?.contentOrNull ?: "Unknown",
-            accountNames = names,
+            version = root["version"].intValue() ?: 1,
+            exportedAt = root["exportedAt"].stringValue(),
+            baseCurrency = baseCurrency,
+            accountNames = accounts.map { it.name },
             transactionCount = transactions.size,
             goalCount = goals.size,
-            currencies = currencies
+            currencies = accounts.map { it.currency }.distinct().sorted(),
+            netWorth = FinancialEngine.netWorth(state, balances),
+            accountBalances = accountBalances,
+            goalProgress = goalProgress
         )
     }
+
+    private fun JsonElement?.stringValue(): String? =
+        runCatching { this?.jsonPrimitive?.contentOrNull }.getOrNull()
+
+    private fun JsonElement?.doubleValue(): Double? =
+        runCatching { this?.jsonPrimitive?.doubleOrNull }.getOrNull()
+
+    private fun JsonElement?.longValue(): Long? =
+        runCatching { this?.jsonPrimitive?.longOrNull }.getOrNull()
+
+    private fun JsonElement?.intValue(): Int? =
+        runCatching { this?.jsonPrimitive?.intOrNull }.getOrNull()
+
+    private fun JsonElement?.booleanValue(): Boolean? =
+        runCatching { this?.jsonPrimitive?.booleanOrNull }.getOrNull()
 }
