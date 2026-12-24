@@ -37,6 +37,7 @@ class OmniPocketBackupParserTest {
         assertEquals(1, preview.goalCount)
         assertEquals(2, preview.version)
         assertEquals(249000.0, preview.netWorth, 0.0001)
+        assertEquals(emptyList<String>(), preview.unvaluedCurrencies)
         assertEquals(99000.0, preview.accountBalances.first().balance, 0.0001)
         assertEquals("Emergency fund", preview.goalProgress.single().name)
         assertEquals(249000.0, preview.goalProgress.single().current, 0.0001)
