@@ -106,6 +106,15 @@ assert(bootstrapMigration.indexOf("state = migrateState(loaded || loadState());"
 assert(storage.includes("tx.oncomplete = () => {\n        this.cache = nextCache;"), "normalized persistence must wait for the IndexedDB transaction to commit");
 assert(storage.includes("localStorage.removeItem(this.legacyKey)"), "legacy localStorage data must only be removed after normalized persistence commits");
 assert(app.includes("persistenceReady = false;"), "failed IndexedDB saves must switch persistence to local fallback");
+
+const activityPaging = app.slice(app.indexOf("async function loadActivityCursorPage"), app.indexOf("function renderFullViews"));
+assert(activityPaging.includes("storage.getTransactionPage(options)"), "Activity must query the indexed transaction page API");
+assert(activityPaging.includes("activityRequestSequence"), "stale Activity page responses must not overwrite newer filters");
+assert(activityPaging.includes("activityCursorRows.concat(page.items)"), "Load more must append rather than replace earlier Activity pages");
+assert(app.includes("data-activity-load-more"), "Activity must expose a working load-more control");
+assert(app.includes('window.addEventListener("omnipocket:external-state-change"'), "other-tab commits must trigger a visible stale-ledger warning");
+assert(app.includes("if (persistenceConflict) return;"), "a stale tab must stop writing instead of falling back over newer data");
+
 const persistenceBlock = app.slice(app.indexOf("function flushPersistence()"), app.indexOf("function account(id)"));
 assert(persistenceBlock.includes("await storage.save(snapshot);\n        return;"), "healthy IndexedDB writes must return without a synchronous localStorage mirror");
 assert(persistenceBlock.includes("if (persistenceReady)"), "IndexedDB must remain the primary persistence path");
