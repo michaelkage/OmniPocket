@@ -1,11 +1,8 @@
 package com.dadpay.ui.theme
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.isSystemInDarkTheme
 
 private val OmniPocketLightScheme = lightColorScheme(
     primary = DadPayEmerald,
@@ -25,29 +22,12 @@ private val OmniPocketLightScheme = lightColorScheme(
     onError = DadPayWhite
 )
 
-private val OmniPocketDarkScheme = darkColorScheme(
-    primary = OmniPocketDarkAccent,
-    onPrimary = OmniPocketDarkBackground,
-    secondary = OmniPocketDarkDanger,
-    onSecondary = OmniPocketDarkBackground,
-    tertiary = OmniPocketDarkAccent,
-    onTertiary = OmniPocketDarkBackground,
-    background = OmniPocketDarkBackground,
-    onBackground = OmniPocketDarkText,
-    surface = OmniPocketDarkSurface,
-    onSurface = OmniPocketDarkText,
-    surfaceVariant = Color(0xFF282D2B),
-    onSurfaceVariant = OmniPocketDarkMuted,
-    outline = OmniPocketDarkBorder,
-    error = OmniPocketDarkDanger,
-    onError = OmniPocketDarkBackground
-)
-
+// Keep the current native screens on the shared light palette until the
+// legacy DadPay banking screens have been migrated to dynamic colour roles.
 @Composable
 fun DadPayTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
     MaterialTheme(
-        colorScheme = if (dark) OmniPocketDarkScheme else OmniPocketLightScheme,
+        colorScheme = OmniPocketLightScheme,
         typography = DadPayTypography,
         content = content
     )
