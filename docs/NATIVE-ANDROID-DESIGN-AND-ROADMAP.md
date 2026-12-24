@@ -25,20 +25,20 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 ## Native wealth workspace delivered in this slice
 
 - Overview: net-worth snapshot, account count, income and spending totals, recent activity, goals, and a separate banking-tools entry.
-- Accounts: active and archived account balances.
+- Accounts: active and archived balances, account creation with opening balance and currency, plus archive/restore controls.
 - Activity: transaction history with all / income / spending filters, plus local income and spending entry flows.
 - Goals: progress cards, percentage bars and local goal creation.
-- Import & sync: OmniPocket JSON backup selection, CSV statement selection, and explicit local-first sync status.
+- Import & sync: OmniPocket JSON backup selection, CSV statement staging, destination-account mapping, currency checks, explicit confirmation, duplicate suppression and local-first sync status.
 - Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
-- Statement CSV staging: common date, description/narration, amount, currency, debit/credit and category headers are recognized. Rows are counted and staged for review; they are not silently posted to the ledger.
-- Tests cover CSV parsing of quoted descriptions, debit/credit signs, default currency and invalid headers.
+- Statement CSV import: common date, description/narration, amount, currency, debit/credit and category headers are recognized. Dates are normalized, the user maps rows to an active account, currency must match, and posting requires explicit confirmation. Exact account/date/type/amount/currency/description duplicates are skipped, including duplicates within the same statement.
+- Tests cover CSV parsing of quoted descriptions, debit/credit signs, common date formats, default currency and invalid headers, plus account creation/archive and statement duplicate/currency safeguards.
 
 ## Important boundaries
 
 - A backup import currently creates an app-private working copy and renders its wealth snapshot. It is not yet a full Room database migration.
-- Statement rows are not yet committed to the ledger. Duplicate detection, account mapping, column mapping and a review/confirm step are still required.
+- Statement import currently supports common CSV headers and one destination account per import. Bank-specific column mapping, richer duplicate heuristics and transaction edit/delete remain future work.
 - Native cloud sync is not connected in this slice. The UI says so plainly; no background upload occurs.
-- Native income and spending creation plus goal creation are implemented against the local JSON working copy. Transaction edit/delete, account management, goal edit/delete and broader parity-tested write operations remain outstanding.
+- Native income and spending creation, goal creation, account creation and archive/restore are implemented against the local JSON working copy. Transaction edit/delete and goal edit/delete remain outstanding.
 - The overview trend line is illustrative only and must be replaced with real balance history before release.
 - DadPay USSD remains a user-mediated handoff. Dialer launch is not payment confirmation.
 
@@ -46,7 +46,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 
 1. Add a versioned Room-backed ledger and import the validated backup transactionally with rollback.
 2. Build create/edit/delete transaction flows and account/goal management against the Kotlin financial engine.
-3. Implement CSV review, duplicate matching, account mapping and confirmed import.
+3. Expand CSV import with bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation.
 4. Define a sync provider contract and implement authenticated sync against the existing OmniPocket backend only after auth, conflict resolution, idempotency and encryption decisions are reviewed.
 5. Add fixtures shared with the web ledger and parity tests for all money-moving calculations.
 6. Replace illustrative chart content with actual historical balance series and complete TalkBack, font-scale, dark-theme and device-size testing.
