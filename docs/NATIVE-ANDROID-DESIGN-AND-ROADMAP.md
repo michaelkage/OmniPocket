@@ -26,7 +26,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 
 - Overview: net-worth snapshot, account count, income and spending totals, recent activity, goals, and a separate banking-tools entry.
 - Accounts: active and archived balances, account creation with opening balance and currency, plus archive/restore controls.
-- Activity: transaction history with all / income / spending filters, local income and spending entry, tap-to-edit existing entries, and confirmed deletion from the local working copy.
+- Activity: transaction history with all / income / spending filters, searchable descriptions/categories/accounts/dates, local income and spending entry, tap-to-edit supported income/expense entries, and confirmed deletion from the local working copy.
 - Goals: progress cards, percentage bars and local goal creation.
 - Import & sync: OmniPocket JSON backup selection, CSV statement staging, destination-account mapping, currency checks, explicit confirmation, duplicate suppression and local-first sync status.
 - Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
