@@ -616,6 +616,21 @@ const tx = (o) => ({
   assert.equal(loaded.schemaVersion, 8);
   assert.deepEqual(loaded.accounts, [{ id: "a" }]);
 
+  // Two tabs that loaded the same version cannot overwrite one another.
+  const tabA = new Storage({ dbName: "test", storeName: "state", legacyKey: "omnipocket.main" });
+  const tabB = new Storage({ dbName: "test", storeName: "state", legacyKey: "omnipocket.main" });
+  const [tabAState, tabBState] = await Promise.all([tabA.load(), tabB.load()]);
+  tabAState.accounts[0].name = "Saved by tab A";
+  tabBState.accounts[0].name = "Stale write from tab B";
+  await tabA.save(tabAState);
+  await assert.rejects(
+    tabB.save(tabBState),
+    error => error?.code === "OMNI_CONFLICT",
+    "a stale tab must receive OMNI_CONFLICT instead of overwriting a newer ledger"
+  );
+  assert.equal((await store.load()).accounts[0].name, "Saved by tab A",
+    "the winning tab's committed data must remain authoritative");
+
   // IndexedDB can calculate balances without materializing the transaction array.
   await store.save({
     schemaVersion: 8,
