@@ -26,19 +26,19 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 
 - Overview: net-worth snapshot, account count, income and spending totals, recent activity, goals, and a separate banking-tools entry.
 - Accounts: active and archived account balances.
-- Activity: imported transaction history with all / income / spending filters.
-- Goals: progress cards and percentage bars.
+- Activity: transaction history with all / income / spending filters, plus local income and spending entry flows.
+- Goals: progress cards, percentage bars and local goal creation.
 - Import & sync: OmniPocket JSON backup selection, CSV statement selection, and explicit local-first sync status.
-- Backup persistence: imported JSON is saved byte-for-byte in app-private storage and reloaded on next launch.
+- Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
 - Statement CSV staging: common date, description/narration, amount, currency, debit/credit and category headers are recognized. Rows are counted and staged for review; they are not silently posted to the ledger.
 - Tests cover CSV parsing of quoted descriptions, debit/credit signs, default currency and invalid headers.
 
 ## Important boundaries
 
-- A backup import currently persists the source JSON and renders its wealth snapshot. It is not yet a full editable Room database migration.
+- A backup import currently creates an app-private working copy and renders its wealth snapshot. It is not yet a full Room database migration.
 - Statement rows are not yet committed to the ledger. Duplicate detection, account mapping, column mapping and a review/confirm step are still required.
 - Native cloud sync is not connected in this slice. The UI says so plainly; no background upload occurs.
-- The wealth transaction list is currently a read/filter experience. Add/edit/delete workflows and parity-tested write operations remain to be implemented.
+- Native income and spending creation plus goal creation are implemented against the local JSON working copy. Transaction edit/delete, account management, goal edit/delete and broader parity-tested write operations remain outstanding.
 - The overview trend line is illustrative only and must be replaced with real balance history before release.
 - DadPay USSD remains a user-mediated handoff. Dialer launch is not payment confirmation.
 
