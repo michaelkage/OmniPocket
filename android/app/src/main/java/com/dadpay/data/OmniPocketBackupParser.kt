@@ -34,7 +34,8 @@ data class TransactionPreview(
     val category: String?,
     val note: String?,
     val accountName: String?,
-    val status: String?
+    val status: String?,
+    val accountId: String?
 )
 
 data class GoalProgressPreview(
@@ -146,7 +147,8 @@ object OmniPocketBackupParser {
                 note = transactionRows.firstOrNull { it.jsonObject["id"].stringValue() == tx.id }
                     ?.jsonObject?.get("note")?.stringValue(),
                 accountName = tx.sourceAccountId?.let { accountNamesById[it] },
-                status = tx.bankStatus ?: tx.status
+                status = tx.bankStatus ?: tx.status,
+                accountId = tx.sourceAccountId
             )
         }
         val incomeTotal = transactions
