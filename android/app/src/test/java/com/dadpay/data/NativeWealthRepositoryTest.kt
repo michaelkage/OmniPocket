@@ -35,6 +35,25 @@ class NativeWealthRepositoryTest {
     }
 
     @Test
+    fun statementImportSkipsDuplicateRowsAndPreservesBackupMetadata() {
+        val row = StatementRow("2026-12-24", "Coffee shop", 1200.0, "NGN", "expense", "Food")
+        val result = NativeWealthJsonMutations.importStatementRows(fixture, "cash", listOf(row, row))
+        assertEquals(1, result.result.imported)
+        assertEquals(1, result.result.duplicatesSkipped)
+        val data = kotlinx.serialization.json.Json.parseToJsonElement(result.rawJson).jsonObject.getValue("data").jsonObject
+        assertEquals(1, data.getValue("transactions").jsonArray.size)
+        assertEquals("keep-me", data.getValue("settings").jsonObject.getValue("marker").jsonPrimitive.content)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun statementImportRejectsCurrencyMismatch() {
+        NativeWealthJsonMutations.importStatementRows(
+            fixture, "cash",
+            listOf(StatementRow("2026-12-24", "Foreign currency", 20.0, "USD", "expense", null))
+        )
+    }
+
+    @Test
     fun rejectsEntriesForArchivedAccounts() {
         assertThrows(IllegalArgumentException::class.java) {
             repository.appendTransaction(fixture.replace("\"archived\":false", "\"archived\":true"), "cash", "expense", 10.0, "2026-12-24", "Food", "")
