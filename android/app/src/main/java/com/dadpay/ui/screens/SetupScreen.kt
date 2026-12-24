@@ -42,9 +42,9 @@ import com.dadpay.models.SimInfo
 import com.dadpay.ui.components.BackHeader
 import com.dadpay.ui.components.BigActionButton
 import com.dadpay.ui.components.BigOutlinedButton
-import com.dadpay.ui.theme.OmniPocketCharcoal
-import com.dadpay.ui.theme.OmniPocketSuccess
-import com.dadpay.ui.theme.OmniPocketWhite
+import com.dadpay.ui.theme.DadPayCharcoal
+import com.dadpay.ui.theme.DadPaySuccess
+import com.dadpay.ui.theme.DadPayWhite
 
 @Composable
 fun SetupScreen(
@@ -99,7 +99,7 @@ fun SetupScreen(
         Text(
             "Set up the phone once. Start with permissions, then choose the number registered with GTBank.",
             fontSize = 19.sp,
-            color = OmniPocketCharcoal
+            color = DadPayCharcoal
         )
 
         SetupSection(number = "1", title = "PHONE PERMISSIONS") {
@@ -116,7 +116,7 @@ fun SetupScreen(
                     "Both permissions are allowed.",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = OmniPocketSuccess
+                    color = DadPaySuccess
                 )
             }
         }
@@ -151,7 +151,7 @@ fun SetupScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(sim.displayName, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                             if (isSelected) {
-                                Text("Selected for OmniPocket", fontSize = 16.sp, color = OmniPocketSuccess)
+                                Text("Selected for OmniPocket", fontSize = 16.sp, color = DadPaySuccess)
                             }
                         }
                     }
@@ -261,7 +261,7 @@ private fun SetupSection(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = OmniPocketWhite),
+        colors = CardDefaults.cardColors(containerColor = DadPayWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
@@ -274,9 +274,9 @@ private fun SetupSection(
                     modifier = Modifier.padding(end = 12.dp),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = OmniPocketSuccess
+                    color = DadPaySuccess
                 )
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = OmniPocketCharcoal)
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
             }
             content()
         }
@@ -294,7 +294,7 @@ private fun PermissionLine(label: String, granted: Boolean) {
             modifier = Modifier.weight(0.42f),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = if (granted) OmniPocketSuccess else OmniPocketCharcoal
+            color = if (granted) DadPaySuccess else DadPayCharcoal
         )
         Text(label, modifier = Modifier.weight(1f), fontSize = 19.sp)
     }
