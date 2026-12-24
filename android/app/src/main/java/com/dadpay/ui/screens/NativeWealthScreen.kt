@@ -288,8 +288,14 @@ private fun ActivityContent(
 ) {
     if (preview == null) return EmptySection("No activity yet.", "Import your existing OmniPocket backup to review transactions.", onImportBackup)
     var filter by remember { mutableStateOf("All") }
-    val filtered = preview.transactions.filter {
-        filter == "All" || (filter == "Income" && it.type == "income") || (filter == "Spending" && it.type == "expense")
+    var searchQuery by remember { mutableStateOf("") }
+    val filtered = preview.transactions.filter { transaction ->
+        val matchesType = filter == "All" || (filter == "Income" && transaction.type == "income") || (filter == "Spending" && transaction.type == "expense")
+        val query = searchQuery.trim()
+        val matchesSearch = query.isBlank() ||
+            listOfNotNull(transaction.note, transaction.category, transaction.accountName, transaction.date)
+                .any { it.contains(query, ignoreCase = true) }
+        matchesType && matchesSearch
     }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<TransactionPreview?>(null) }
@@ -302,6 +308,13 @@ private fun ActivityContent(
             }
             Button(onClick = { showAddDialog = true }, enabled = preview.accountBalances.any { !it.archived }) { Text("Add") }
         }
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("Search description, category, account or date") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
             listOf("All", "Income", "Spending").forEach { item ->
                 Surface(
@@ -314,6 +327,9 @@ private fun ActivityContent(
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (filtered.isEmpty()) {
+                item { Text("No transactions match this view.", color = DadPayMuted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 18.dp)) }
+            }
             items(filtered) { transaction ->
                 TransactionRow(
                     transaction,
