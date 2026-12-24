@@ -17,13 +17,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,11 +44,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
 import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.AccountBalancePreview
 import com.dadpay.data.TransactionPreview
 import com.dadpay.data.StatementRow
+import com.dadpay.data.NativeTransactionDraft
+import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.GoalProgressPreview
 import com.dadpay.ui.theme.DadPayCharcoal
 import com.dadpay.ui.theme.DadPayEmerald
@@ -52,6 +60,7 @@ import com.dadpay.ui.theme.DadPayMuted
 import com.dadpay.ui.theme.DadPayOffWhite
 import com.dadpay.ui.theme.DadPayOrange
 import java.util.Locale
+import java.time.LocalDate
 
 private enum class WealthTab(val label: String, val icon: Int) {
     OVERVIEW("Overview", com.dadpay.R.drawable.ic_home),
@@ -68,6 +77,8 @@ fun NativeWealthScreen(
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
+    onAddTransaction: (NativeTransactionDraft) -> Unit,
+    onAddGoal: (NativeGoalDraft) -> Unit,
     onBanking: () -> Unit,
     onSetup: () -> Unit
 ) {
@@ -111,8 +122,8 @@ fun NativeWealthScreen(
         when (selectedTab) {
             WealthTab.OVERVIEW -> OverviewContent(preview, onImportBackup, onBanking)
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup)
-            WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup)
-            WealthTab.GOALS -> GoalsContent(preview, onImportBackup)
+            WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction)
+            WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows)
         }
     }
@@ -239,14 +250,25 @@ private fun AccountsContent(preview: OmniPocketBackupPreview?, onImportBackup: (
 }
 
 @Composable
-private fun ActivityContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit) {
+private fun ActivityContent(
+    preview: OmniPocketBackupPreview?,
+    onImportBackup: () -> Unit,
+    onAddTransaction: (NativeTransactionDraft) -> Unit
+) {
     if (preview == null) return EmptySection("No activity yet.", "Import your existing OmniPocket backup to review transactions.", onImportBackup)
     var filter by remember { mutableStateOf("All") }
     val filtered = preview.transactions.filter {
         filter == "All" || (filter == "Income" && it.type == "income") || (filter == "Spending" && it.type == "expense")
     }
+    var showAddDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        SectionHeading("Transactions", preview.transactions.size.toString() + " RECORDS")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Transactions", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text(preview.transactions.size.toString() + " RECORDS", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = DadPayMuted)
+            }
+            Button(onClick = { showAddDialog = true }, enabled = preview.accountBalances.any { !it.archived }) { Text("Add") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
             listOf("All", "Income", "Spending").forEach { item ->
                 Surface(
@@ -262,15 +284,42 @@ private fun ActivityContent(preview: OmniPocketBackupPreview?, onImportBackup: (
             items(filtered) { TransactionRow(it, expanded = true) }
         }
     }
+    if (showAddDialog) {
+        TransactionEntryDialog(
+            accounts = preview.accountBalances.filterNot { it.archived },
+            onDismiss = { showAddDialog = false },
+            onSave = { draft -> onAddTransaction(draft); showAddDialog = false }
+        )
+    }
 }
 
 @Composable
-private fun GoalsContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit) {
+private fun GoalsContent(
+    preview: OmniPocketBackupPreview?,
+    onImportBackup: () -> Unit,
+    onAddGoal: (NativeGoalDraft) -> Unit
+) {
     if (preview == null) return EmptySection("Make room for big plans.", "Your savings goals and progress will appear here after backup import.", onImportBackup)
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { SectionHeading("Your goals", preview.goalProgress.size.toString() + " GOALS") }
-        items(preview.goalProgress) { GoalRow(it, expanded = true) }
-        item { Spacer(Modifier.height(16.dp)) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Your goals", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text(preview.goalProgress.size.toString() + " GOALS", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = DadPayMuted)
+            }
+            Button(onClick = { showAddDialog = true }, enabled = preview.accountBalances.any { !it.archived }) { Text("Create") }
+        }
+        LazyColumn(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(preview.goalProgress) { GoalRow(it, expanded = true) }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+    if (showAddDialog) {
+        GoalEntryDialog(
+            accounts = preview.accountBalances.filterNot { it.archived },
+            onDismiss = { showAddDialog = false },
+            onSave = { draft -> onAddGoal(draft); showAddDialog = false }
+        )
     }
 }
 
@@ -417,3 +466,134 @@ private fun GoalRow(goal: GoalProgressPreview, expanded: Boolean = false) {
 private fun SectionSpacer() { Spacer(Modifier.height(8.dp)) }
 
 private fun money(value: Double): String = String.format(Locale.US, "%,.2f", value)
+
+
+@Composable
+private fun TransactionEntryDialog(
+    accounts: List<AccountBalancePreview>,
+    onDismiss: () -> Unit,
+    onSave: (NativeTransactionDraft) -> Unit
+) {
+    var type by remember { mutableStateOf("expense") }
+    var amount by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var category by remember { mutableStateOf("Other") }
+    var note by remember { mutableStateOf("") }
+    var accountId by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.id.orEmpty()) }
+    var accountMenu by remember { mutableStateOf(false) }
+    var validation by remember { mutableStateOf<String?>(null) }
+    val selected = accounts.firstOrNull { it.id == accountId }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add transaction") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("expense" to "Spending", "income" to "Income").forEach { (value, label) ->
+                        Surface(
+                            color = if (type == value) DadPayEmerald else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(50.dp),
+                            modifier = Modifier.clickable { type = value }
+                        ) {
+                            Text(label, color = if (type == value) Color.White else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontSize = 12.sp)
+                        }
+                    }
+                }
+                Box {
+                    OutlinedButton(onClick = { accountMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text((selected?.name ?: "Choose account") + " · " + (selected?.currency ?: ""), maxLines = 1)
+                    }
+                    DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+                        accounts.forEach { account ->
+                            DropdownMenuItem(
+                                text = { Text(account.name + " · " + account.currency) },
+                                onClick = { accountId = account.id; accountMenu = false }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it; validation = null },
+                    label = { Text("Amount " + (selected?.currency ?: "")) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(value = date, onValueChange = { date = it; validation = null }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                validation?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val parsedAmount = amount.toDoubleOrNull()
+                when {
+                    selected == null -> validation = "Choose an account."
+                    parsedAmount == null || !parsedAmount.isFinite() || parsedAmount <= 0.0 -> validation = "Enter a valid amount."
+                    !date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> validation = "Use YYYY-MM-DD for the date."
+                    else -> onSave(NativeTransactionDraft(accountId, type, parsedAmount, date, category, note))
+                }
+            }) { Text("Save transaction") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun GoalEntryDialog(
+    accounts: List<AccountBalancePreview>,
+    onDismiss: () -> Unit,
+    onSave: (NativeGoalDraft) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("") }
+    var accountId by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.id.orEmpty()) }
+    var accountMenu by remember { mutableStateOf(false) }
+    var validation by remember { mutableStateOf<String?>(null) }
+    val selected = accounts.firstOrNull { it.id == accountId }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Create a goal") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it; validation = null }, label = { Text("Goal name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = target,
+                    onValueChange = { target = it; validation = null },
+                    label = { Text("Target " + (selected?.currency ?: "")) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box {
+                    OutlinedButton(onClick = { accountMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Track balance in " + (selected?.name ?: "Choose account"), maxLines = 1)
+                    }
+                    DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+                        accounts.forEach { account ->
+                            DropdownMenuItem(
+                                text = { Text(account.name + " · " + account.currency) },
+                                onClick = { accountId = account.id; accountMenu = false }
+                            )
+                        }
+                    }
+                }
+                validation?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val parsedTarget = target.toDoubleOrNull()
+                when {
+                    name.isBlank() -> validation = "Give your goal a name."
+                    selected == null -> validation = "Choose an account."
+                    parsedTarget == null || !parsedTarget.isFinite() || parsedTarget <= 0.0 -> validation = "Enter a target greater than zero."
+                    else -> onSave(NativeGoalDraft(name, parsedTarget, selected.currency, listOf(selected.id)))
+                }
+            }) { Text("Create goal") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
