@@ -1,6 +1,5 @@
 package com.dadpay.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,22 +187,7 @@ private fun BalanceHero(preview: OmniPocketBackupPreview) {
             if (preview.unvaluedCurrencies.isNotEmpty()) {
                 Text("FX rates missing for " + preview.unvaluedCurrencies.joinToString(", "), color = Color(0xFFFFC28C), fontSize = 11.sp)
             }
-            MiniTrend()
         }
-    }
-}
-
-@Composable
-private fun MiniTrend() {
-    Canvas(Modifier.fillMaxWidth().height(48.dp)) {
-        val points = listOf(0.82f, 0.68f, 0.74f, 0.44f, 0.58f, 0.34f, 0.39f, 0.18f, 0.28f, 0.12f)
-        val path = Path()
-        points.forEachIndexed { index, value ->
-            val x = size.width * index / (points.size - 1)
-            val y = size.height * value
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, Color(0xFF72D39A), style = Stroke(width = 3.dp.toPx()))
     }
 }
 
