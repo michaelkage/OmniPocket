@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,12 +55,12 @@ import com.dadpay.ui.theme.DadPayOffWhite
 import com.dadpay.ui.theme.DadPayOrange
 import java.util.Locale
 
-private enum class WealthTab(val label: String, val symbol: String) {
-    OVERVIEW("Overview", "⌂"),
-    ACCOUNTS("Accounts", "▤"),
-    ACTIVITY("Activity", "↗"),
-    GOALS("Goals", "◎"),
-    IMPORT("Import & sync", "⇧")
+private enum class WealthTab(val label: String, val icon: Int) {
+    OVERVIEW("Overview", com.dadpay.R.drawable.ic_home),
+    ACCOUNTS("Accounts", com.dadpay.R.drawable.ic_wallet),
+    ACTIVITY("Activity", com.dadpay.R.drawable.ic_activity),
+    GOALS("Goals", com.dadpay.R.drawable.ic_goal),
+    IMPORT("Import & sync", com.dadpay.R.drawable.ic_import)
 }
 
 @Composable
@@ -96,7 +98,12 @@ fun NativeWealthScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text(tab.symbol, color = if (active) Color.White else DadPayMuted, fontSize = 18.sp)
+                    Icon(
+                        painter = painterResource(tab.icon),
+                        contentDescription = tab.label,
+                        tint = if (active) Color.White else DadPayMuted,
+                        modifier = Modifier.size(19.dp)
+                    )
                     Text(tab.label, color = if (active) Color.White else DadPayMuted, fontSize = 9.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                 }
             }
