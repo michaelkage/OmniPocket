@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.AccountBalancePreview
 import com.dadpay.data.TransactionPreview
+import com.dadpay.data.StatementRow
 import com.dadpay.data.GoalProgressPreview
 import com.dadpay.ui.theme.DadPayCharcoal
 import com.dadpay.ui.theme.DadPayEmerald
@@ -65,6 +66,8 @@ fun NativeWealthScreen(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
     onImportStatement: () -> Unit,
+    stagedStatementRows: List<StatementRow>,
+    onClearStatementRows: () -> Unit,
     onBanking: () -> Unit,
     onSetup: () -> Unit
 ) {
@@ -110,7 +113,7 @@ fun NativeWealthScreen(
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup)
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows)
         }
     }
 }
@@ -272,7 +275,13 @@ private fun GoalsContent(preview: OmniPocketBackupPreview?, onImportBackup: () -
 }
 
 @Composable
-private fun ImportContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit, onImportStatement: () -> Unit) {
+private fun ImportContent(
+    preview: OmniPocketBackupPreview?,
+    onImportBackup: () -> Unit,
+    onImportStatement: () -> Unit,
+    stagedRows: List<StatementRow>,
+    onClearStagedRows: () -> Unit
+) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SectionHeading("Bring data in", "IMPORT") }
         item {
@@ -290,6 +299,31 @@ private fun ImportContent(preview: OmniPocketBackupPreview?, onImportBackup: () 
                 action = "Choose CSV statement",
                 onClick = onImportStatement
             )
+        }
+        if (stagedRows.isNotEmpty()) {
+            item {
+                SectionHeading("Statement review", stagedRows.size.toString() + " STAGED")
+            }
+            item {
+                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Nothing has been added to your ledger.", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Check the detected rows below. Account mapping, duplicate checks and confirmation are still required before import.", color = DadPayMuted, fontSize = 12.sp)
+                        stagedRows.take(12).forEach { row ->
+                            HorizontalDivider(color = Color(0xFFE8EEE8))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(row.description, color = DadPayCharcoal, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(row.date + " · " + row.type + " · " + row.currency, color = DadPayMuted, fontSize = 10.sp)
+                                }
+                                Text(row.currency + " " + money(row.amount), color = if (row.type == "income") DadPayEmerald else DadPayCharcoal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (stagedRows.size > 12) Text("And " + (stagedRows.size - 12) + " more rows…", color = DadPayMuted, fontSize = 11.sp)
+                        OutlinedButton(onClick = onClearStagedRows) { Text("Clear staged statement") }
+                    }
+                }
+            }
         }
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8))) {
