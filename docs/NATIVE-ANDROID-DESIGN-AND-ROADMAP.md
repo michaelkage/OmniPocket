@@ -30,7 +30,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 - Goals: progress cards, percentage bars and local goal creation.
 - Import & sync: OmniPocket JSON backup selection, CSV statement staging, destination-account mapping, currency checks, explicit confirmation, duplicate suppression and local-first sync status.
 - Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
-- Statement CSV import: common date, description/narration, amount, currency, debit/credit and category headers are recognized. Dates are normalized, the user maps rows to an active account, currency must match, and posting requires explicit confirmation. Exact account/date/type/amount/currency/description duplicates are skipped, including duplicates within the same statement.
+- Statement CSV import: common date, description/narration, amount, currency, combined debit/credit and separate debit/credit columns, and category headers are recognized. Dates are normalized, the user maps rows to an active account, currency must match, and posting requires explicit confirmation. Exact account/date/type/amount/currency/description duplicates are skipped, including duplicates within the same statement.
 - Tests cover CSV parsing of quoted descriptions, debit/credit signs, common date formats, default currency and invalid headers, plus account creation/archive and statement duplicate/currency safeguards.
 
 ## Important boundaries
