@@ -10,7 +10,7 @@ The native client uses a restrained, editorial wealth interface rather than a ge
 - Large, high-contrast financial figures; compact labels; consistent 8dp spacing rhythm.
 - Rounded but not pill-shaped surfaces, clear section hierarchy, and a compact five-destination navigation.
 - Income and spending use consistent semantic colour and directional cues.
-- No decorative chart pretending to represent account history. The current trend stroke is a visual placeholder until dated balance history is implemented.
+- No decorative chart pretending to represent account history; historical charts will appear only when dated balance history is available.
 
 The implementation follows Google's Material 3 / Material 3 Expressive guidance for Compose theming, typography, shapes, motion and component hierarchy:
 - https://developer.android.com/develop/ui/compose/designsystems/material3
