@@ -42,6 +42,9 @@ fun StatisticsScreen(preview: OmniPocketBackupPreview?) {
     val monthIncome = thisMonth?.income ?: 0.0
     val monthExpense = thisMonth?.expense ?: 0.0
     val mark = currencyMark(preview.baseCurrency)
+    val incomeLabel = thisMonth?.let { mark + money(it.income) } ?: "—"
+    val expenseLabel = thisMonth?.let { mark + money(it.expense) } ?: "—"
+    val netLabel = thisMonth?.let { (if (it.net >= 0) "+" else "−") + mark + money(kotlin.math.abs(it.net)) } ?: "—"
     LazyColumn(Modifier.fillMaxSize().background(DadPayOffWhite).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -51,12 +54,12 @@ fun StatisticsScreen(preview: OmniPocketBackupPreview?) {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("INCOME THIS MONTH", mark + money(monthIncome), DadPayEmerald, Modifier.weight(1f))
-                StatCard("SPENDING THIS MONTH", mark + money(monthExpense), DadPayOrange, Modifier.weight(1f))
+                StatCard("INCOME THIS MONTH", incomeLabel, DadPayEmerald, Modifier.weight(1f))
+                StatCard("SPENDING THIS MONTH", expenseLabel, DadPayOrange, Modifier.weight(1f))
             }
         }
         item {
-            StatCard("NET CASH FLOW", (if (monthIncome - monthExpense >= 0) "+" else "−") + mark + money(kotlin.math.abs(monthIncome - monthExpense)), if (monthIncome >= monthExpense) DadPayEmerald else DadPayOrange, Modifier.fillMaxWidth())
+            StatCard("NET CASH FLOW", netLabel, if (monthIncome >= monthExpense) DadPayEmerald else DadPayOrange, Modifier.fillMaxWidth())
         }
         item { SectionTitle("Monthly cash flow", "RECORDED INCOME VS SPENDING") }
         if (preview.monthlyCashflow.isEmpty()) {
