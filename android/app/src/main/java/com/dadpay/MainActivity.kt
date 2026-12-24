@@ -1,0 +1,513 @@
+package com.dadpay
+
+import android.Manifest
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.dadpay.data.PreferencesRepository
+import com.dadpay.data.OmniPocketBackupParser
+import com.dadpay.data.OmniPocketBackupPreview
+import com.dadpay.data.StatementCsvParser
+import com.dadpay.data.StatementRow
+import com.dadpay.data.NativeWealthRepository
+import com.dadpay.data.NativeTransactionDraft
+import com.dadpay.data.NativeGoalDraft
+import com.dadpay.data.NativeAccountDraft
+import com.dadpay.data.NativeBudgetDraft
+import com.dadpay.models.BankType
+import com.dadpay.models.Beneficiary
+import com.dadpay.models.TransactionMode
+import com.dadpay.telecom.SimRouter
+import com.dadpay.telecom.UssdEngine
+import com.dadpay.ui.screens.AmountScreen
+import com.dadpay.ui.screens.BeneficiaryScreen
+import com.dadpay.ui.screens.HomeScreen
+import com.dadpay.ui.screens.NativeWealthScreen
+import com.dadpay.ui.screens.NewRecipientScreen
+import com.dadpay.ui.screens.SetupScreen
+import com.dadpay.ui.screens.WealthBackupPreviewScreen
+import com.dadpay.ui.theme.DadPayOffWhite
+import com.dadpay.ui.theme.DadPayTheme
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            DadPayTheme { OmniPocketApp() }
+        }
+    }
+}
+
+@Composable
+private fun OmniPocketApp() {
+    val context = LocalContext.current
+    val navController = rememberNavController()
+    val repository = remember { PreferencesRepository(context.applicationContext) }
+    val wealthRepository = remember { NativeWealthRepository(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    var backupRaw by remember { mutableStateOf<String?>(null) }
+    var stagedStatementRows by remember { mutableStateOf<List<StatementRow>>(emptyList()) }
+    var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
+    LaunchedEffect(Unit) {
+        backupRaw = withContext(Dispatchers.IO) { runCatching { wealthRepository.readBackup() }.getOrNull() }
+    }
+    LaunchedEffect(backupRaw) {
+        val raw = backupRaw
+        backupPreview = withContext(Dispatchers.IO) {
+            raw?.let { runCatching { OmniPocketBackupParser.parse(it) }.getOrNull() }
+        }
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Could not read the selected backup file.")
+                    }
+                    withContext(Dispatchers.IO) {
+                        OmniPocketBackupParser.parse(raw)
+                        wealthRepository.saveBackup(raw)
+                    }
+                    raw
+                }
+                result.onSuccess { savedRaw ->
+                    backupRaw = savedRaw
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Could not read this backup.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val statementPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Could not read the selected statement.")
+                        StatementCsvParser.parse(raw)
+                    }
+                }
+                result.onSuccess { rows ->
+                    stagedStatementRows = rows
+                    Toast.makeText(
+                        context,
+                        "Detected ${rows.size} statement rows. Review them in Import & sync; nothing was posted.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Could not read this statement.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val beneficiaries by repository.beneficiaries.collectAsState(initial = emptyList())
+    val preferredSimId by repository.preferredSimId.collectAsState(initial = null)
+
+    var permissionRefresh by remember { mutableIntStateOf(0) }
+    val callPermissionGranted = remember(permissionRefresh) {
+        SimRouter.hasCallPermission(context)
+    }
+    val phoneStatePermissionGranted = remember(permissionRefresh) {
+        SimRouter.hasPhoneStatePermission(context)
+    }
+    val sims = remember(permissionRefresh) {
+        SimRouter.getAvailableSims(context)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        permissionRefresh += 1
+    }
+
+    fun dial(code: String, targetSubscriptionId: Int? = preferredSimId) {
+        when (val result = SimRouter.dialUssd(context, code, targetSubscriptionId)) {
+            is SimRouter.DialResult.Started -> {
+                if (targetSubscriptionId != null && !result.preferredSimApplied) {
+                    Toast.makeText(
+                        context,
+                        "Requested SIM could not be selected. Android will use its default SIM.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            SimRouter.DialResult.PermissionRequired -> {
+                Toast.makeText(
+                    context,
+                    "Allow phone permissions in Setup before dialing.",
+                    Toast.LENGTH_LONG
+                ).show()
+                navController.navigate("setup")
+            }
+            SimRouter.DialResult.NoTelephonyHandler -> {
+                Toast.makeText(context, "No phone calling app is available.", Toast.LENGTH_LONG).show()
+            }
+            SimRouter.DialResult.Failed -> {
+                Toast.makeText(context, "OmniPocket could not start this USSD call.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    NavHost(
+        navController = navController,
+        startDestination = "home",
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DadPayOffWhite)
+            .safeDrawingPadding()
+    ) {
+        composable("home") {
+            NativeWealthScreen(
+                preview = backupPreview,
+                onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
+                onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
+                stagedStatementRows = stagedStatementRows,
+                onClearStatementRows = { stagedStatementRows = emptyList() },
+                onAddAccount = { draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                wealthRepository.addAccountToStoredBackup(draft.name, draft.currency, draft.openingBalance)
+                            }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Account added on this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not add account.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onToggleAccountArchive = { accountId, archived ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { wealthRepository.setAccountArchived(accountId, archived) }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, if (archived) "Account archived." else "Account restored.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not update account.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onConfirmStatementImport = { accountId ->
+                    if (backupRaw == null) {
+                        Toast.makeText(context, "Import an OmniPocket backup before posting statement rows.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    wealthRepository.importStatementRows(accountId, stagedStatementRows)
+                                }
+                            }
+                            result.onSuccess { summary ->
+                                backupRaw = withContext(Dispatchers.IO) { wealthRepository.readBackup() }
+                                stagedStatementRows = emptyList()
+                                Toast.makeText(
+                                    context,
+                                    summary.imported.toString() + " imported · " + summary.duplicatesSkipped + " duplicates skipped.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not import this statement.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onAddTransaction = { draft ->
+                    val current = backupRaw
+                    if (current == null) {
+                        Toast.makeText(context, "Import a backup before adding ledger activity.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    wealthRepository.addTransactionToStoredBackup(
+                                        draft.accountId, draft.type, draft.amount,
+                                        draft.date, draft.category, draft.note
+                                    )
+                                }
+                            }
+                            result.onSuccess { updated ->
+                                backupRaw = updated
+                                Toast.makeText(context, "Transaction saved on this device.", Toast.LENGTH_SHORT).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not save transaction.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onEditTransaction = { id, draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                wealthRepository.updateTransactionInStoredBackup(
+                                    id, draft.accountId, draft.type, draft.amount,
+                                    draft.date, draft.category, draft.note
+                                )
+                            }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Transaction updated on this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not update transaction.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onDeleteTransaction = { id ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { wealthRepository.deleteTransactionFromStoredBackup(id) }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Transaction deleted from this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not delete transaction.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onAddBudget = { draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                wealthRepository.addBudgetToStoredBackup(
+                                    draft.category, draft.month, draft.amount, draft.currency
+                                )
+                            }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Monthly budget saved on this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not save budget.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onAddGoal = { draft ->
+                    val current = backupRaw
+                    if (current == null) {
+                        Toast.makeText(context, "Import a backup before creating a goal.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    wealthRepository.addGoalToStoredBackup(
+                                        draft.name, draft.target, draft.currency, draft.accountIds
+                                    )
+                                }
+                            }
+                            result.onSuccess { updated ->
+                                backupRaw = updated
+                                Toast.makeText(context, "Goal saved on this device.", Toast.LENGTH_SHORT).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not save goal.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onBanking = { navController.navigate("banking") },
+                onSetup = { navController.navigate("setup") }
+            )
+        }
+
+        composable("banking") {
+            HomeScreen(
+                onSetup = { navController.navigate("setup") },
+                onSendMoney = { navController.navigate("beneficiaries") },
+                onImportWealthBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
+                onTopUpKuda = { navController.navigate(amountRoute(TransactionMode.KUDA_TOPUP)) },
+                sims = sims,
+                preferredSimId = preferredSimId,
+                onDial = { code -> dial(code) },
+                onDialOnSim = { code, subscriptionId -> dial(code, subscriptionId) }
+            )
+        }
+
+        composable("beneficiaries") {
+            BeneficiaryScreen(
+                beneficiaries = beneficiaries,
+                onBack = { navController.popBackStack() },
+                onNewRecipient = { navController.navigate("new-recipient") },
+                onSelect = { person ->
+                    navController.navigate(
+                        amountRoute(
+                            mode = UssdEngine.modeForBank(person.bankType),
+                            accountNumber = person.accountNumber,
+                            recipientName = person.name,
+                            bankType = person.bankType.name
+                        )
+                    )
+                }
+            )
+        }
+
+        composable("new-recipient") {
+            NewRecipientScreen(
+                onBack = { navController.popBackStack() },
+                onContinue = { accountNumber, bankType, name ->
+                    if (name.isNotBlank()) {
+                        scope.launch {
+                            repository.addBeneficiary(
+                                Beneficiary(
+                                    name = name,
+                                    accountNumber = accountNumber,
+                                    bankType = bankType
+                                )
+                            )
+                        }
+                    }
+                    navController.navigate(
+                        amountRoute(
+                            mode = UssdEngine.modeForBank(bankType),
+                            accountNumber = accountNumber,
+                            recipientName = name.ifBlank { "New account" },
+                            bankType = bankType.name
+                        )
+                    ) {
+                        popUpTo("new-recipient") { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = "amount/{mode}/{accountNumber}/{recipientName}/{bankType}",
+            arguments = listOf(
+                navArgument("mode") { type = NavType.StringType },
+                navArgument("accountNumber") { type = NavType.StringType },
+                navArgument("recipientName") { type = NavType.StringType },
+                navArgument("bankType") { type = NavType.StringType }
+            )
+        ) { entry ->
+            val mode = runCatching {
+                TransactionMode.valueOf(entry.arguments?.getString("mode").orEmpty())
+            }.getOrDefault(TransactionMode.KUDA_TOPUP)
+            val accountNumber = entry.arguments?.getString("accountNumber")
+                ?.takeUnless { it == "-" }
+            val recipientName = entry.arguments?.getString("recipientName")
+                ?.takeUnless { it == "-" }
+            val bankType = entry.arguments?.getString("bankType")
+                ?.takeUnless { it == "-" }
+            val bankLabel = when (bankType) {
+                BankType.GTBANK.name -> "GTBank"
+                BankType.OTHER_BANK.name -> "Other Bank"
+                else -> null
+            }
+
+            AmountScreen(
+                mode = mode,
+                accountNumber = accountNumber,
+                recipientName = recipientName,
+                bankLabel = bankLabel,
+                onBack = { navController.popBackStack() },
+                onDial = { amount ->
+                    try {
+                        val code = UssdEngine.buildTransaction(
+                            mode = mode,
+                            amount = amount,
+                            accountNumber = accountNumber
+                        )
+                        dial(code)
+                    } catch (error: IllegalArgumentException) {
+                        Toast.makeText(
+                            context,
+                            error.message ?: "Check the amount and try again.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            )
+        }
+
+        composable("wealth-backup") {
+            backupPreview?.let { preview ->
+                WealthBackupPreviewScreen(preview = preview, onBack = { navController.popBackStack() })
+            }
+        }
+
+        composable("setup") {
+            SetupScreen(
+                callPermissionGranted = callPermissionGranted,
+                phoneStatePermissionGranted = phoneStatePermissionGranted,
+                sims = sims,
+                preferredSimId = preferredSimId,
+                beneficiaries = beneficiaries,
+                onBack = { navController.popBackStack() },
+                onRequestPermissions = {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.CALL_PHONE,
+                            Manifest.permission.READ_PHONE_STATE
+                        )
+                    )
+                },
+                onSelectSim = { id ->
+                    scope.launch {
+                        if (id < 0) repository.clearPreferredSim()
+                        else repository.setPreferredSim(id)
+                    }
+                },
+                onAddBeneficiary = { name, account, bank ->
+                    scope.launch {
+                        repository.addBeneficiary(
+                            Beneficiary(name = name, accountNumber = account, bankType = bank)
+                        )
+                    }
+                },
+                onDeleteBeneficiary = { id ->
+                    scope.launch { repository.deleteBeneficiary(id) }
+                }
+            )
+        }
+    }
+}
+
+private fun amountRoute(
+    mode: TransactionMode,
+    accountNumber: String = "-",
+    recipientName: String = "-",
+    bankType: String = "-"
+): String {
+    return "amount/" +
+        Uri.encode(mode.name) + "/" +
+        Uri.encode(accountNumber) + "/" +
+        Uri.encode(recipientName) + "/" +
+        Uri.encode(bankType)
+}

@@ -1,0 +1,265 @@
+package com.dadpay.data
+
+import com.omnipocket.android.finance.FinanceAccount
+import com.omnipocket.android.finance.FinanceGoal
+import com.omnipocket.android.finance.FinanceState
+import com.omnipocket.android.finance.FinanceTransaction
+import com.omnipocket.android.finance.FinancialEngine
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.booleanOrNull
+
+data class AccountBalancePreview(
+    val id: String,
+    val name: String,
+    val currency: String,
+    val balance: Double,
+    val archived: Boolean
+)
+
+data class TransactionPreview(
+    val id: String,
+    val date: String,
+    val type: String,
+    val amount: Double,
+    val currency: String,
+    val category: String?,
+    val note: String?,
+    val accountName: String?,
+    val status: String?,
+    val accountId: String?
+)
+
+data class GoalProgressPreview(
+    val name: String,
+    val currency: String,
+    val current: Double,
+    val target: Double,
+    val percentage: Double
+)
+
+data class BudgetProgressPreview(
+    val id: String,
+    val category: String,
+    val month: String,
+    val currency: String,
+    val limit: Double,
+    val spent: Double,
+    val percentage: Double
+)
+
+data class OmniPocketBackupPreview(
+    val version: Int,
+    val exportedAt: String?,
+    val baseCurrency: String,
+    val accountNames: List<String>,
+    val transactionCount: Int,
+    val goalCount: Int,
+    val currencies: List<String>,
+    val netWorth: Double,
+    val unvaluedCurrencies: List<String>,
+    val accountBalances: List<AccountBalancePreview>,
+    val goalProgress: List<GoalProgressPreview>,
+    val budgets: List<BudgetProgressPreview>,
+    val transactions: List<TransactionPreview>,
+    val incomeTotal: Double,
+    val expenseTotal: Double
+)
+
+/**
+ * Read-only parser for OmniPocket's documented JSON backup envelope.
+ * It uses the Kotlin ledger parity layer to calculate a preview and never
+ * overwrites local financial data.
+ */
+object OmniPocketBackupParser {
+    fun parse(raw: String): OmniPocketBackupPreview {
+        val root = Json.parseToJsonElement(raw).jsonObject
+        require(root["format"].stringValue() == "omnipocket-backup") {
+            "This file is not an OmniPocket backup."
+        }
+        val data = root["data"] as? JsonObject
+            ?: throw IllegalArgumentException("Backup data is missing.")
+        val settings = data["settings"] as? JsonObject
+        val baseCurrency = settings?.get("baseCurrency").stringValue() ?: "NGN"
+        val accountRows = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val transactionRows = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        val goalRows = data["goals"] as? JsonArray ?: JsonArray(emptyList())
+
+        val accounts = accountRows.mapIndexed { index, element ->
+            val row = element.jsonObject
+            FinanceAccount(
+                id = row["id"].stringValue() ?: "account-$index",
+                name = row["name"].stringValue() ?: "Unnamed account",
+                currency = row["currency"].stringValue()?.takeIf { it.isNotBlank() } ?: baseCurrency,
+                openingBalance = row["openingBalance"].doubleValue() ?: 0.0,
+                archived = row["archived"].booleanValue() ?: false
+            )
+        }
+
+        val transactions = transactionRows.mapIndexed { index, element ->
+            val row = element.jsonObject
+            FinanceTransaction(
+                id = row["id"].stringValue() ?: "transaction-$index",
+                date = row["date"].stringValue() ?: "0000-00-00",
+                createdAt = row["createdAt"].longValue() ?: 0L,
+                type = row["type"].stringValue() ?: "",
+                amount = row["amount"].doubleValue() ?: 0.0,
+                currency = row["currency"].stringValue() ?: baseCurrency,
+                sourceAccountId = row["sourceAccountId"].stringValue(),
+                destinationAccountId = row["destinationAccountId"].stringValue(),
+                receivedAmount = row["receivedAmount"].doubleValue(),
+                fxRate = row["fxRate"].doubleValue(),
+                status = row["status"].stringValue(),
+                bankStatus = row["bankStatus"].stringValue(),
+                adjustmentSign = row["adjustmentSign"].intValue(),
+                category = row["category"].stringValue()
+            )
+        }
+
+        val fx = settings?.get("fx") as? JsonObject
+        val ratesObject = fx?.get("rates") as? JsonObject
+        val rates = ratesObject?.mapValues { (_, value) ->
+            (value as? JsonObject)?.mapNotNull { (target, quote) ->
+                quote.doubleValue()?.let { target to it }
+            }?.toMap() ?: emptyMap()
+        } ?: emptyMap()
+
+        val state = FinanceState(
+            baseCurrency = baseCurrency,
+            accounts = accounts,
+            transactions = transactions,
+            fxRates = rates
+        )
+        val balances = FinancialEngine.balancesAt(state)
+        val currenciesNeedingRates = accounts.filterNot { it.archived }.map { it.currency } +
+            transactions.filter { it.fxRate == null || !it.fxRate.isFinite() || it.fxRate <= 0.0 }.map { it.currency }
+        val unvaluedCurrencies = currenciesNeedingRates.distinct()
+            .filterNot { hasValuationRate(it, baseCurrency, baseCurrency, rates) }.sorted()
+        val accountBalances = balances.map { row ->
+            AccountBalancePreview(row.account.id, row.account.name, row.account.currency, row.balance, row.account.archived)
+        }
+        val accountNamesById = accounts.associate { it.id to it.name }
+        val transactionPreviews = transactions.sortedByDescending { it.date }.map { tx ->
+            TransactionPreview(
+                id = tx.id,
+                date = tx.date,
+                type = tx.type,
+                amount = tx.amount,
+                currency = tx.currency,
+                category = tx.category,
+                note = transactionRows.firstOrNull { it.jsonObject["id"].stringValue() == tx.id }
+                    ?.jsonObject?.get("note")?.stringValue(),
+                accountName = tx.sourceAccountId?.let { accountNamesById[it] },
+                status = tx.bankStatus ?: tx.status,
+                accountId = tx.sourceAccountId
+            )
+        }
+        val incomeTotal = transactions
+            .filter { it.type == "income" && FinancialEngine.isFinanciallyEffective(it) }
+            .sumOf { FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate) }
+        val expenseTotal = transactions
+            .filter { it.type == "expense" && FinancialEngine.isFinanciallyEffective(it) }
+            .sumOf { FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate) }
+        val goals = goalRows.mapIndexed { index, element ->
+            val row = element.jsonObject
+            FinanceGoal(
+                id = row["id"].stringValue() ?: "goal-$index",
+                currency = row["currency"].stringValue() ?: baseCurrency,
+                target = row["target"].doubleValue() ?: 0.0,
+                accountIds = (row["accountIds"] as? JsonArray)?.mapNotNull { it.stringValue() } ?: emptyList()
+            )
+        }
+        val goalProgress = goals.mapIndexed { index, goal ->
+            val row = goalRows[index].jsonObject
+            val progress = FinancialEngine.goalProgress(state, goal, balances)
+            GoalProgressPreview(
+                name = row["name"].stringValue() ?: ("Goal " + (index + 1)),
+                currency = goal.currency,
+                current = progress.current,
+                target = progress.target,
+                percentage = progress.percentage
+            )
+        }
+
+        val budgetRows = data["budgets"] as? JsonArray ?: JsonArray(emptyList())
+        val budgetProgress = budgetRows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val id = row["id"].stringValue() ?: return@mapNotNull null
+            val category = row["category"].stringValue()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val month = row["month"].stringValue()?.takeIf { it.matches(Regex("\\d{4}-\\d{2}")) } ?: return@mapNotNull null
+            val currency = row["currency"].stringValue() ?: baseCurrency
+            val limit = row["amount"].doubleValue()?.takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+            val spent = transactions.asSequence()
+                .filter { tx ->
+                    tx.type == "expense" &&
+                        tx.date.startsWith(month) &&
+                        tx.currency.equals(currency, ignoreCase = true) &&
+                        tx.category.equals(category, ignoreCase = true) &&
+                        FinancialEngine.isFinanciallyEffective(tx)
+                }
+                .sumOf { kotlin.math.abs(it.amount) }
+            BudgetProgressPreview(id, category, month, currency, limit, spent, (spent / limit * 100.0).coerceAtLeast(0.0))
+        }
+
+        return OmniPocketBackupPreview(
+            version = root["version"].intValue() ?: 1,
+            exportedAt = root["exportedAt"].stringValue(),
+            baseCurrency = baseCurrency,
+            accountNames = accounts.map { it.name },
+            transactionCount = transactions.size,
+            goalCount = goals.size,
+            currencies = accounts.map { it.currency }.distinct().sorted(),
+            netWorth = FinancialEngine.netWorth(state, balances),
+            unvaluedCurrencies = unvaluedCurrencies,
+            accountBalances = accountBalances,
+            goalProgress = goalProgress,
+            budgets = budgetProgress,
+            transactions = transactionPreviews,
+            incomeTotal = incomeTotal,
+            expenseTotal = expenseTotal
+        )
+    }
+
+    private fun hasValuationRate(
+        from: String,
+        to: String,
+        base: String,
+        rates: Map<String, Map<String, Double>>
+    ): Boolean {
+        if (from == to) return true
+        fun positive(value: Double?) = value != null && value.isFinite() && value > 0.0
+        if (positive(rates[from]?.get(to)) || positive(rates[to]?.get(from))) return true
+        if (from != base && to != base) {
+            val sourceToBase = positive(rates[from]?.get(base))
+            val baseToTarget = positive(rates[base]?.get(to))
+            if (sourceToBase && baseToTarget) return true
+            val baseToSource = positive(rates[base]?.get(from))
+            val targetToBase = positive(rates[to]?.get(base))
+            if (baseToSource && targetToBase) return true
+        }
+        return false
+    }
+
+    private fun JsonElement?.stringValue(): String? =
+        runCatching { this?.jsonPrimitive?.contentOrNull }.getOrNull()
+
+    private fun JsonElement?.doubleValue(): Double? =
+        runCatching { this?.jsonPrimitive?.doubleOrNull }.getOrNull()
+
+    private fun JsonElement?.longValue(): Long? =
+        runCatching { this?.jsonPrimitive?.longOrNull }.getOrNull()
+
+    private fun JsonElement?.intValue(): Int? =
+        runCatching { this?.jsonPrimitive?.intOrNull }.getOrNull()
+
+    private fun JsonElement?.booleanValue(): Boolean? =
+        runCatching { this?.jsonPrimitive?.booleanOrNull }.getOrNull()
+}

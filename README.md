@@ -49,3 +49,8 @@ The bank pipeline now uses Supabase as the canonical provider-data boundary and 
 Locally, `_build.js` carries committed defaults so the app runs without setup.
 
 Database changes are applied with `supabase db push`; migrations are the only source of truth for the schema, and `npm test` fails if an edge function writes a column no migration creates.
+
+
+## Native Android
+
+A native Android application is being developed alongside the existing web/PWA. The additive Kotlin/Jetpack Compose module lives in [android/](android/) and the DadPay USSD/SIM-routing foundation is being integrated there. See [docs/NATIVE-ANDROID-MIGRATION.md](docs/NATIVE-ANDROID-MIGRATION.md) for scope, architecture, safeguards and delivery phases. The existing web client and its financial data model remain supported.
