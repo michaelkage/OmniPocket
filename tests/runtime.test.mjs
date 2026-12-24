@@ -903,7 +903,7 @@ const tx = (o) => ({
 // revalue saved account balances using current FX without mutating source snapshots.
 {
   const state = makeState({
-    settings: { baseCurrency: "NGN", fx: { rates: { NGN: { NGN: 1, USD: 1500 }, USD: { NGN: 1 / 1500, USD: 1 } } } },
+    settings: { baseCurrency: "NGN", fx: { rates: { NGN: { NGN: 1, USD: 1 / 1500 }, USD: { NGN: 1500, USD: 1 } } } },
     accounts: [
       { id: "cash-ngn", currency: "NGN", openingBalance: 100000, balance: 100000, archived: false },
       { id: "cash-usd", currency: "USD", openingBalance: 100, balance: 100, archived: false },
