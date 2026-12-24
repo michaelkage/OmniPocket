@@ -55,6 +55,7 @@ import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
 import com.dadpay.data.NativeBudgetDraft
+import com.dadpay.data.NativeRecurringDraft
 import com.dadpay.data.GoalProgressPreview
 import com.dadpay.ui.theme.DadPayCharcoal
 import com.dadpay.ui.theme.DadPayEmerald
@@ -69,6 +70,7 @@ private enum class WealthTab(val label: String, val icon: Int) {
     ACCOUNTS("Accounts", com.dadpay.R.drawable.ic_wallet),
     ACTIVITY("Activity", com.dadpay.R.drawable.ic_activity),
     GOALS("Goals", com.dadpay.R.drawable.ic_goal),
+    CALENDAR("Calendar", com.dadpay.R.drawable.ic_activity),
     IMPORT("Import & sync", com.dadpay.R.drawable.ic_import)
 }
 
@@ -87,6 +89,8 @@ fun NativeWealthScreen(
     onDeleteTransaction: (String) -> Unit,
     onAddGoal: (NativeGoalDraft) -> Unit,
     onAddBudget: (NativeBudgetDraft) -> Unit,
+    onAddRecurring: (NativeRecurringDraft) -> Unit,
+    onPostRecurring: (String, String) -> Unit,
     onBanking: () -> Unit,
     onSetup: () -> Unit
 ) {
@@ -101,6 +105,7 @@ fun NativeWealthScreen(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("OMNIPOCKET", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = DadPayEmerald)
                 Text("Your wealth, clearly.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text(currencyMark(preview?.baseCurrency ?: "NGN") + "  ·  BASE CURRENCY", fontSize = 10.sp, letterSpacing = 1.sp, color = DadPayMuted)
             }
             TextButton(onClick = onSetup) { Text("Settings", color = DadPayCharcoal) }
         }
@@ -132,6 +137,7 @@ fun NativeWealthScreen(
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup, onAddAccount, onToggleAccountArchive)
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction, onEditTransaction, onDeleteTransaction)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
+            WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
@@ -158,8 +164,8 @@ private fun OverviewContent(
         if (preview != null) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricCard("INCOME", preview.baseCurrency + " " + money(preview.incomeTotal), DadPayEmerald, Modifier.weight(1f))
-                    MetricCard("SPENDING", preview.baseCurrency + " " + money(preview.expenseTotal), DadPayOrange, Modifier.weight(1f))
+                    MetricCard("INCOME", currencyMark(preview.baseCurrency) + money(preview.incomeTotal), DadPayEmerald, Modifier.weight(1f))
+                    MetricCard("SPENDING", currencyMark(preview.baseCurrency) + money(preview.expenseTotal), DadPayOrange, Modifier.weight(1f))
                 }
             }
             item { SectionHeading("Your accounts", "ACCOUNTS") }
@@ -198,7 +204,7 @@ private fun BalanceHero(preview: OmniPocketBackupPreview) {
                 Text("TOTAL NET WORTH", color = Color(0xFFB7C9BB), fontSize = 11.sp, letterSpacing = 1.6.sp, modifier = Modifier.weight(1f))
                 Text("LOCAL SNAPSHOT", color = Color(0xFFB7C9BB), fontSize = 9.sp, letterSpacing = 1.sp)
             }
-            Text(preview.baseCurrency + " " + money(preview.netWorth), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+            Text(currencyMark(preview.baseCurrency) + money(preview.netWorth), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF73D49A)))
                 Spacer(Modifier.width(7.dp))
@@ -554,7 +560,7 @@ private fun AccountRow(
             Text(account.currency + if (account.archived) " · Archived" else " · Active", color = DadPayMuted, fontSize = 11.sp)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(account.currency + " " + money(account.balance), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+            Text(currencyMark(account.currency) + money(account.balance), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
             if (expanded && onToggleArchive != null) {
                 TextButton(onClick = onToggleArchive) {
                     Text(if (account.archived) "Restore" else "Archive", fontSize = 10.sp)
@@ -581,7 +587,7 @@ private fun TransactionRow(transaction: TransactionPreview, expanded: Boolean = 
             Text(listOfNotNull(transaction.date, transaction.accountName, transaction.status).joinToString(" · "), color = DadPayMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
-        Text((if (positive) "+" else if (transaction.type == "expense") "−" else "") + transaction.currency + " " + money(transaction.amount), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amountColor)
+        Text((if (positive) "+" else if (transaction.type == "expense") "−" else "") + currencyMark(transaction.currency) + money(transaction.amount), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amountColor)
     }
 }
 
@@ -596,13 +602,24 @@ private fun GoalRow(goal: GoalProgressPreview, expanded: Boolean = false) {
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFFE8EEE8))) {
                 Box(Modifier.fillMaxWidth((goal.percentage / 100.0).toFloat().coerceIn(0f, 1f)).height(8.dp).clip(CircleShape).background(DadPayEmerald))
             }
-            Text(goal.currency + " " + money(goal.current) + " of " + money(goal.target), fontSize = 11.sp, color = DadPayMuted)
+            Text(currencyMark(goal.currency) + money(goal.current) + " of " + money(goal.target), fontSize = 11.sp, color = DadPayMuted)
         }
     }
 }
 
 @Composable
 private fun SectionSpacer() { Spacer(Modifier.height(8.dp)) }
+
+private fun currencyMark(code: String): String = when (code.uppercase()) {
+    "NGN" -> "₦"
+    "USD" -> "\$"
+    "GBP" -> "£"
+    "EUR" -> "€"
+    "GHS" -> "₵"
+    "KES" -> "KSh "
+    "ZAR" -> "R"
+    else -> code.uppercase() + " "
+}
 
 private fun money(value: Double): String = String.format(Locale.US, "%,.2f", value)
 

@@ -37,6 +37,7 @@ import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
 import com.dadpay.data.NativeBudgetDraft
+import com.dadpay.data.NativeRecurringDraft
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -317,6 +318,32 @@ private fun OmniPocketApp() {
                             Toast.makeText(context, "Monthly budget saved on this device.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not save budget.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onAddRecurring = { draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { wealthRepository.addRecurringToStoredBackup(draft) }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Recurring schedule saved. No transaction was posted.", Toast.LENGTH_LONG).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not save recurring schedule.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onPostRecurring = { id, dueDate ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { wealthRepository.postRecurringOccurrence(id, dueDate) }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Scheduled occurrence posted to your ledger.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not post scheduled occurrence.", Toast.LENGTH_LONG).show()
                         }
                     }
                 },

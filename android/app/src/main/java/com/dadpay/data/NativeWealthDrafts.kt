@@ -28,3 +28,15 @@ data class NativeBudgetDraft(
     val amount: Double,
     val currency: String
 )
+
+data class NativeRecurringDraft(
+    val title: String,
+    val type: String,
+    val amount: Double,
+    val accountId: String,
+    val startDate: String,
+    val cadence: String,
+    val category: String,
+    val note: String,
+    val endDate: String? = null
+)

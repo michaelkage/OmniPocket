@@ -104,6 +104,26 @@ class NativeWealthRepository(context: Context) {
     }
 
     @Synchronized
+    fun addRecurringToStoredBackup(draft: NativeRecurringDraft): String {
+        val updated = NativeWealthJsonMutations.appendRecurring(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            draft.title, draft.type, draft.amount, draft.accountId, draft.startDate,
+            draft.cadence, draft.category, draft.note, draft.endDate
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
+    fun postRecurringOccurrence(id: String, dueDate: String): String {
+        val updated = NativeWealthJsonMutations.postRecurringOccurrence(
+            readBackup() ?: error("Import an OmniPocket backup first."), id, dueDate
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
     fun addGoalToStoredBackup(name: String, target: Double, currency: String, accountIds: List<String>): String {
         val updated = NativeWealthJsonMutations.appendGoal(
             readBackup() ?: error("Import an OmniPocket backup first."),
@@ -314,6 +334,114 @@ internal object NativeWealthJsonMutations {
         require(found) { "Account could not be found." }
         val updatedData = JsonObject(data + ("accounts" to updatedAccounts))
         return JsonObject(root + ("data" to updatedData)).toString()
+    }
+
+
+    fun appendRecurring(
+        rawJson: String, title: String, type: String, amount: Double, accountId: String,
+        startDate: String, cadence: String, category: String, note: String, endDate: String?
+    ): String {
+        require(title.isNotBlank()) { "Give this recurring item a name." }
+        require(type == "income" || type == "expense") { "Choose income or spending." }
+        require(amount.isFinite() && amount > 0.0) { "Enter an amount greater than zero." }
+        require(cadence in setOf("weekly", "monthly", "yearly")) { "Choose a supported schedule." }
+        val start = runCatching { LocalDate.parse(startDate) }.getOrElse { error("Choose a valid start date.") }
+        val end = endDate?.takeIf { it.isNotBlank() }?.let {
+            runCatching { LocalDate.parse(it) }.getOrElse { error("Choose a valid end date.") }
+        }
+        require(end == null || !end.isBefore(start)) { "The end date cannot be before the start date." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val account = accounts.firstOrNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == accountId }?.jsonObject
+            ?: error("Choose an account from this backup.")
+        require(account["archived"]?.jsonPrimitive?.contentOrNull != "true") { "Archived accounts cannot receive scheduled activity." }
+        val currency = account["currency"]?.jsonPrimitive?.contentOrNull ?: "NGN"
+        val current = data["recurringTransactions"] as? JsonArray ?: JsonArray(emptyList())
+        val item = buildJsonObject {
+            put("id", JsonPrimitive(UUID.randomUUID().toString()))
+            put("title", JsonPrimitive(title.trim()))
+            put("type", JsonPrimitive(type))
+            put("amount", JsonPrimitive(amount))
+            put("currency", JsonPrimitive(currency))
+            put("accountId", JsonPrimitive(accountId))
+            put("startDate", JsonPrimitive(start.toString()))
+            put("nextDueDate", JsonPrimitive(start.toString()))
+            put("cadence", JsonPrimitive(cadence))
+            put("anchorDay", JsonPrimitive(start.dayOfMonth))
+            put("active", JsonPrimitive(true))
+            if (category.isNotBlank()) put("category", JsonPrimitive(category.trim()))
+            if (note.isNotBlank()) put("note", JsonPrimitive(note.trim()))
+            end?.let { put("endDate", JsonPrimitive(it.toString())) }
+        }
+        return JsonObject(root + ("data" to JsonObject(data + ("recurringTransactions" to JsonArray(current + item))))).toString()
+    }
+
+    fun postRecurringOccurrence(rawJson: String, id: String, dueDate: String): String {
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val schedules = data["recurringTransactions"] as? JsonArray ?: JsonArray(emptyList())
+        val index = schedules.indexOfFirst { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == id }
+        require(index >= 0) { "Recurring item could not be found." }
+        val schedule = schedules[index].jsonObject
+        require(schedule["active"]?.jsonPrimitive?.contentOrNull != "false") { "This recurring item is paused." }
+        val due = runCatching { LocalDate.parse(dueDate) }.getOrElse { error("Choose a valid due date.") }
+        require(!due.isAfter(LocalDate.now())) { "This occurrence is not due yet." }
+        val nextDue = runCatching { LocalDate.parse(schedule["nextDueDate"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
+            .getOrElse { error("Recurring item has an invalid next due date.") }
+        require(due == nextDue) { "This occurrence is no longer the next scheduled item. Refresh the calendar." }
+        val end = schedule["endDate"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it) }
+        require(end == null || !due.isAfter(end)) { "This recurring schedule has ended." }
+        val currentTransactions = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        val alreadyPosted = currentTransactions.any {
+            it.jsonObject["recurringId"]?.jsonPrimitive?.contentOrNull == id &&
+                it.jsonObject["recurringDate"]?.jsonPrimitive?.contentOrNull == due.toString()
+        }
+        require(!alreadyPosted) { "This scheduled occurrence has already been posted." }
+        val amount = schedule["amount"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it > 0.0 } ?: error("Recurring amount is invalid.")
+        val type = schedule["type"]?.jsonPrimitive?.contentOrNull ?: error("Recurring type is missing.")
+        require(type == "income" || type == "expense") { "Recurring type is unsupported." }
+        val accountId = schedule["accountId"]?.jsonPrimitive?.contentOrNull ?: error("Recurring account is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val account = accounts.firstOrNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == accountId }?.jsonObject
+            ?: error("The recurring account no longer exists.")
+        require(account["archived"]?.jsonPrimitive?.contentOrNull != "true") { "Restore the account before posting this occurrence." }
+        val currency = schedule["currency"]?.jsonPrimitive?.contentOrNull ?: "NGN"
+        val transaction = buildJsonObject {
+            put("id", JsonPrimitive(UUID.randomUUID().toString()))
+            put("date", JsonPrimitive(due.toString()))
+            put("createdAt", JsonPrimitive(System.currentTimeMillis()))
+            put("type", JsonPrimitive(type))
+            put("amount", JsonPrimitive(amount))
+            put("currency", JsonPrimitive(currency))
+            put("sourceAccountId", JsonPrimitive(accountId))
+            put("status", JsonPrimitive("recorded"))
+            put("recurringId", JsonPrimitive(id))
+            put("recurringDate", JsonPrimitive(due.toString()))
+            schedule["category"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { put("category", JsonPrimitive(it)) }
+            schedule["note"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { put("note", JsonPrimitive(it)) }
+        }
+        val cadence = schedule["cadence"]?.jsonPrimitive?.contentOrNull ?: "monthly"
+        val anchorDay = schedule["anchorDay"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: due.dayOfMonth
+        val next = when (cadence) {
+            "weekly" -> due.plusWeeks(1)
+            "yearly" -> due.plusYears(1)
+            else -> {
+                val month = YearMonth.from(due).plusMonths(1)
+                month.atDay(anchorDay.coerceIn(1, month.lengthOfMonth()))
+            }
+        }
+        val remainsActive = end == null || !next.isAfter(end)
+        val updatedSchedule = JsonObject(schedule + mapOf(
+            "nextDueDate" to JsonPrimitive(next.toString()),
+            "active" to JsonPrimitive(remainsActive)
+        ))
+        val updatedSchedules = JsonArray(schedules.mapIndexed { i, element -> if (i == index) updatedSchedule else element })
+        return JsonObject(root + ("data" to JsonObject(data + mapOf(
+            "transactions" to JsonArray(currentTransactions + transaction),
+            "recurringTransactions" to updatedSchedules
+        )))).toString()
     }
 
     fun appendBudget(rawJson: String, category: String, month: String, amount: Double, currency: String): String {

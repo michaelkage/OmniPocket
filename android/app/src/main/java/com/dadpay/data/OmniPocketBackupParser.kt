@@ -56,6 +56,24 @@ data class BudgetProgressPreview(
     val percentage: Double
 )
 
+data class RecurringItemPreview(
+    val id: String,
+    val title: String,
+    val type: String,
+    val amount: Double,
+    val currency: String,
+    val accountId: String,
+    val accountName: String?,
+    val category: String?,
+    val note: String?,
+    val cadence: String,
+    val startDate: String,
+    val nextDueDate: String,
+    val endDate: String?,
+    val anchorDay: Int,
+    val active: Boolean
+)
+
 data class OmniPocketBackupPreview(
     val version: Int,
     val exportedAt: String?,
@@ -69,6 +87,7 @@ data class OmniPocketBackupPreview(
     val accountBalances: List<AccountBalancePreview>,
     val goalProgress: List<GoalProgressPreview>,
     val budgets: List<BudgetProgressPreview>,
+    val recurringItems: List<RecurringItemPreview>,
     val transactions: List<TransactionPreview>,
     val incomeTotal: Double,
     val expenseTotal: Double
@@ -209,6 +228,36 @@ object OmniPocketBackupParser {
             BudgetProgressPreview(id, category, month, currency, limit, spent, (spent / limit * 100.0).coerceAtLeast(0.0))
         }
 
+
+        val recurringRows = data["recurringTransactions"] as? JsonArray ?: JsonArray(emptyList())
+        val recurringItems = recurringRows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val id = row["id"].stringValue() ?: return@mapNotNull null
+            val accountId = row["accountId"].stringValue() ?: return@mapNotNull null
+            val startDate = row["startDate"].stringValue() ?: return@mapNotNull null
+            val nextDueDate = row["nextDueDate"].stringValue() ?: startDate
+            val cadence = row["cadence"].stringValue()?.takeIf { it in setOf("weekly", "monthly", "yearly") } ?: "monthly"
+            val amount = row["amount"].doubleValue()?.takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+            val type = row["type"].stringValue()?.takeIf { it == "income" || it == "expense" } ?: return@mapNotNull null
+            RecurringItemPreview(
+                id = id,
+                title = row["title"].stringValue() ?: "Recurring item",
+                type = type,
+                amount = amount,
+                currency = row["currency"].stringValue() ?: baseCurrency,
+                accountId = accountId,
+                accountName = accountNamesById[accountId],
+                category = row["category"].stringValue(),
+                note = row["note"].stringValue(),
+                cadence = cadence,
+                startDate = startDate,
+                nextDueDate = nextDueDate,
+                endDate = row["endDate"].stringValue(),
+                anchorDay = row["anchorDay"].intValue() ?: runCatching { java.time.LocalDate.parse(startDate).dayOfMonth }.getOrDefault(1),
+                active = row["active"].booleanValue() ?: true
+            )
+        }
+
         return OmniPocketBackupPreview(
             version = root["version"].intValue() ?: 1,
             exportedAt = root["exportedAt"].stringValue(),
@@ -222,6 +271,7 @@ object OmniPocketBackupParser {
             accountBalances = accountBalances,
             goalProgress = goalProgress,
             budgets = budgetProgress,
+            recurringItems = recurringItems,
             transactions = transactionPreviews,
             incomeTotal = incomeTotal,
             expenseTotal = expenseTotal
