@@ -6,6 +6,15 @@ import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Keeps the user's imported backup in app-private storage. The original JSON is
@@ -36,6 +45,73 @@ class NativeWealthRepository(context: Context) {
         } catch (_: AtomicMoveNotSupportedException) {
             Files.move(temporary.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
+    }
+
+    fun appendTransaction(
+        rawJson: String,
+        accountId: String,
+        type: String,
+        amount: Double,
+        date: String,
+        category: String,
+        note: String
+    ): String {
+        require(type == "income" || type == "expense") { "Choose income or spending." }
+        require(amount.isFinite() && amount > 0.0) { "Enter an amount greater than zero." }
+        require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Use a valid transaction date." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val accountRow = accounts.firstOrNull {
+            it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == accountId
+        }?.jsonObject ?: error("Choose an account from this backup.")
+        require(accountRow["archived"]?.jsonPrimitive?.contentOrNull != "true") {
+            "Archived accounts cannot receive new activity."
+        }
+        val currency = accountRow["currency"]?.jsonPrimitive?.contentOrNull ?: "NGN"
+        val transaction = buildJsonObject {
+            put("id", JsonPrimitive(UUID.randomUUID().toString()))
+            put("date", JsonPrimitive(date))
+            put("createdAt", JsonPrimitive(System.currentTimeMillis()))
+            put("type", JsonPrimitive(type))
+            put("amount", JsonPrimitive(amount))
+            put("currency", JsonPrimitive(currency))
+            put("sourceAccountId", JsonPrimitive(accountId))
+            put("status", JsonPrimitive("recorded"))
+            if (category.isNotBlank()) put("category", JsonPrimitive(category.trim()))
+            if (note.isNotBlank()) put("note", JsonPrimitive(note.trim()))
+        }
+        val current = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        val updatedData = JsonObject(data + ("transactions" to JsonArray(current + transaction)))
+        return JsonObject(root + ("data" to updatedData)).toString()
+    }
+
+    fun appendGoal(
+        rawJson: String,
+        name: String,
+        target: Double,
+        currency: String,
+        accountIds: List<String>
+    ): String {
+        require(name.isNotBlank()) { "Give your goal a name." }
+        require(target.isFinite() && target > 0.0) { "Enter a target greater than zero." }
+        require(accountIds.isNotEmpty()) { "Choose at least one account for this goal." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val validIds = accounts.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull }.toSet()
+        require(accountIds.all { it in validIds }) { "One of the selected accounts is no longer available." }
+        val goal = buildJsonObject {
+            put("id", JsonPrimitive(UUID.randomUUID().toString()))
+            put("name", JsonPrimitive(name.trim()))
+            put("target", JsonPrimitive(target))
+            put("currency", JsonPrimitive(currency))
+            put("accountIds", JsonArray(accountIds.distinct().map(::JsonPrimitive)))
+            put("status", JsonPrimitive("active"))
+        }
+        val current = data["goals"] as? JsonArray ?: JsonArray(emptyList())
+        val updatedData = JsonObject(data + ("goals" to JsonArray(current + goal)))
+        return JsonObject(root + ("data" to updatedData)).toString()
     }
 
     fun clearBackup() {
