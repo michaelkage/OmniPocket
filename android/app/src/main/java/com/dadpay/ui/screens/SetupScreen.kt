@@ -42,9 +42,9 @@ import com.dadpay.models.SimInfo
 import com.dadpay.ui.components.BackHeader
 import com.dadpay.ui.components.BigActionButton
 import com.dadpay.ui.components.BigOutlinedButton
-import com.dadpay.ui.theme.DadPayCharcoal
-import com.dadpay.ui.theme.DadPaySuccess
-import com.dadpay.ui.theme.DadPayWhite
+import com.dadpay.ui.theme.OmniPocketCharcoal
+import com.dadpay.ui.theme.OmniPocketSuccess
+import com.dadpay.ui.theme.OmniPocketWhite
 
 @Composable
 fun SetupScreen(
@@ -70,7 +70,7 @@ fun SetupScreen(
             title = { Text("Delete saved person?", fontSize = 25.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Remove ${person.name} from DadPay? This only deletes the saved shortcut. It does not affect the bank account.",
+                    "Remove ${person.name} from OmniPocket? This only deletes the saved shortcut. It does not affect the bank account.",
                     fontSize = 20.sp
                 )
             },
@@ -99,7 +99,7 @@ fun SetupScreen(
         Text(
             "Set up the phone once. Start with permissions, then choose the number registered with GTBank.",
             fontSize = 19.sp,
-            color = DadPayCharcoal
+            color = OmniPocketCharcoal
         )
 
         SetupSection(number = "1", title = "PHONE PERMISSIONS") {
@@ -116,14 +116,14 @@ fun SetupScreen(
                     "Both permissions are allowed.",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = DadPaySuccess
+                    color = OmniPocketSuccess
                 )
             }
         }
 
         SetupSection(number = "2", title = "GTBANK PHONE LINE") {
             Text(
-                "Choose the SIM that receives your GTBank alerts. DadPay will request that exact line when Android supports a reliable mapping.",
+                "Choose the SIM that receives your GTBank alerts. OmniPocket will request that exact line when Android supports a reliable mapping.",
                 fontSize = 18.sp
             )
             if (sims.isEmpty()) {
@@ -151,7 +151,7 @@ fun SetupScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(sim.displayName, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                             if (isSelected) {
-                                Text("Selected for DadPay", fontSize = 16.sp, color = DadPaySuccess)
+                                Text("Selected for OmniPocket", fontSize = 16.sp, color = OmniPocketSuccess)
                             }
                         }
                     }
@@ -261,7 +261,7 @@ private fun SetupSection(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = DadPayWhite),
+        colors = CardDefaults.cardColors(containerColor = OmniPocketWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
@@ -274,9 +274,9 @@ private fun SetupSection(
                     modifier = Modifier.padding(end = 12.dp),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DadPaySuccess
+                    color = OmniPocketSuccess
                 )
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = OmniPocketCharcoal)
             }
             content()
         }
@@ -294,7 +294,7 @@ private fun PermissionLine(label: String, granted: Boolean) {
             modifier = Modifier.weight(0.42f),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = if (granted) DadPaySuccess else DadPayCharcoal
+            color = if (granted) OmniPocketSuccess else OmniPocketCharcoal
         )
         Text(label, modifier = Modifier.weight(1f), fontSize = 19.sp)
     }
