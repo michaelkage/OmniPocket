@@ -31,6 +31,7 @@ import com.dadpay.data.PreferencesRepository
 import com.dadpay.data.OmniPocketBackupParser
 import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.StatementCsvParser
+import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeWealthRepository
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
@@ -67,6 +68,7 @@ private fun OmniPocketApp() {
     val wealthRepository = remember { NativeWealthRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var backupRaw by remember { mutableStateOf<String?>(null) }
+    var stagedStatementRows by remember { mutableStateOf<List<StatementRow>>(emptyList()) }
     val backupPreview = remember(backupRaw) { backupRaw?.let { runCatching { OmniPocketBackupParser.parse(it) }.getOrNull() } }
     LaunchedEffect(Unit) {
         backupRaw = withContext(Dispatchers.IO) { runCatching { wealthRepository.readBackup() }.getOrNull() }
@@ -107,9 +109,10 @@ private fun OmniPocketApp() {
                     StatementCsvParser.parse(raw)
                 }
                 result.onSuccess { rows ->
+                    stagedStatementRows = rows
                     Toast.makeText(
                         context,
-                        "Detected ${rows.size} statement rows. They are staged only; no ledger entries were created.",
+                        "Detected ${rows.size} statement rows. Review them in Import & sync; nothing was posted.",
                         Toast.LENGTH_LONG
                     ).show()
                 }.onFailure { error ->
@@ -180,6 +183,8 @@ private fun OmniPocketApp() {
                 preview = backupPreview,
                 onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
                 onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
+                stagedStatementRows = stagedStatementRows,
+                onClearStatementRows = { stagedStatementRows = emptyList() },
                 onBanking = { navController.navigate("banking") },
                 onSetup = { navController.navigate("setup") }
             )
