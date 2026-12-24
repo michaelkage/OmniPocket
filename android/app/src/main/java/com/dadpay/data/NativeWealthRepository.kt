@@ -63,6 +63,17 @@ class NativeWealthRepository(context: Context) {
         NativeWealthJsonMutations.appendGoal(rawJson, name, target, currency, accountIds)
 
     @Synchronized
+    fun importStatementRows(accountId: String, rows: List<StatementRow>): StatementImportResult {
+        val updated = NativeWealthJsonMutations.importStatementRows(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            accountId,
+            rows
+        )
+        saveBackup(updated.rawJson)
+        return updated.result
+    }
+
+    @Synchronized
     fun addGoalToStoredBackup(name: String, target: Double, currency: String, accountIds: List<String>): String {
         val updated = NativeWealthJsonMutations.appendGoal(
             readBackup() ?: error("Import an OmniPocket backup first."),
@@ -77,6 +88,10 @@ class NativeWealthRepository(context: Context) {
         if (backupFile.exists() && !backupFile.delete()) error("Could not delete the local backup.")
     }
 }
+
+data class StatementImportResult(val imported: Int, val duplicatesSkipped: Int)
+
+internal data class StatementMutation(val rawJson: String, val result: StatementImportResult)
 
 /** Pure, validated JSON transformations kept separate for deterministic unit tests. */
 internal object NativeWealthJsonMutations {
@@ -106,6 +121,71 @@ internal object NativeWealthJsonMutations {
         val current = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
         val updatedData = JsonObject(data + ("transactions" to JsonArray(current + transaction)))
         return JsonObject(root + ("data" to updatedData)).toString()
+    }
+
+    fun importStatementRows(rawJson: String, accountId: String, rows: List<StatementRow>): StatementMutation {
+        require(rows.isNotEmpty()) { "There are no statement rows to import." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val account = accounts.firstOrNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == accountId }?.jsonObject
+            ?: error("Choose an account from this backup.")
+        require(account["archived"]?.jsonPrimitive?.contentOrNull != "true") { "Archived accounts cannot receive statement activity." }
+        val currency = account["currency"]?.jsonPrimitive?.contentOrNull ?: "NGN"
+        require(rows.all { it.currency.equals(currency, ignoreCase = true) }) {
+            "Statement currency must match the selected account ($currency). Split mixed-currency statements before importing."
+        }
+        val current = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        fun fingerprint(row: JsonObject): String? {
+            val source = row["sourceAccountId"]?.jsonPrimitive?.contentOrNull ?: return null
+            val date = row["date"]?.jsonPrimitive?.contentOrNull ?: return null
+            val type = row["type"]?.jsonPrimitive?.contentOrNull ?: return null
+            val amount = row["amount"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: return null
+            val ccy = row["currency"]?.jsonPrimitive?.contentOrNull ?: currency
+            val note = row["note"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+            return listOf(source, date, type, amount.toBigDecimal().stripTrailingZeros().toPlainString(), ccy, note).joinToString("|")
+        }
+        val seen = current.mapNotNull { element -> runCatching { fingerprint(element.jsonObject) }.getOrNull() }.toMutableSet()
+        val additions = mutableListOf<JsonObject>()
+        var duplicates = 0
+        rows.forEach { row ->
+            require(row.amount.isFinite() && row.amount > 0.0) { "Statement contains an invalid amount." }
+            require(row.type == "income" || row.type == "expense") { "Statement contains an unsupported transaction type." }
+            val date = runCatching { LocalDate.parse(row.date).toString() }.getOrElse {
+                error("Statement contains an invalid date: " + row.date)
+            }
+            val normalized = row.copy(date = date, currency = currency)
+            val candidate = buildJsonObject {
+                put("sourceAccountId", JsonPrimitive(accountId))
+                put("date", JsonPrimitive(normalized.date))
+                put("type", JsonPrimitive(normalized.type))
+                put("amount", JsonPrimitive(normalized.amount))
+                put("currency", JsonPrimitive(currency))
+                put("note", JsonPrimitive(normalized.description.trim()))
+            }
+            val key = fingerprint(candidate)!!
+            if (!seen.add(key)) {
+                duplicates++
+            } else {
+                additions += buildJsonObject {
+                    put("id", JsonPrimitive(UUID.randomUUID().toString()))
+                    put("date", JsonPrimitive(normalized.date))
+                    put("createdAt", JsonPrimitive(System.currentTimeMillis()))
+                    put("type", JsonPrimitive(normalized.type))
+                    put("amount", JsonPrimitive(normalized.amount))
+                    put("currency", JsonPrimitive(currency))
+                    put("sourceAccountId", JsonPrimitive(accountId))
+                    put("status", JsonPrimitive("recorded"))
+                    put("note", JsonPrimitive(normalized.description.trim()))
+                    normalized.category?.takeIf { it.isNotBlank() }?.let { put("category", JsonPrimitive(it.trim())) }
+                }
+            }
+        }
+        val updatedData = JsonObject(data + ("transactions" to JsonArray(current + additions)))
+        return StatementMutation(
+            JsonObject(root + ("data" to updatedData)).toString(),
+            StatementImportResult(additions.size, duplicates)
+        )
     }
 
     fun appendGoal(rawJson: String, name: String, target: Double, currency: String, accountIds: List<String>): String {
