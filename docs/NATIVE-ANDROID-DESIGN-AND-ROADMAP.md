@@ -27,7 +27,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 - Overview: net-worth snapshot, account count, income and spending totals, recent activity, goals, and a separate banking-tools entry.
 - Accounts: active and archived balances, account creation with opening balance and currency, plus archive/restore controls.
 - Activity: transaction history with all / income / spending filters, searchable descriptions/categories/accounts/dates, local income and spending entry, tap-to-edit supported income/expense entries, and confirmed deletion from the local working copy.
-- Goals: progress cards, percentage bars and local goal creation.
+- Goals & budgets: savings-goal progress, monthly category budgets, spending-to-limit progress, over-budget state, and local creation. Budget progress is calculated from effective expense transactions matching category, month and currency.
 - Import & sync: OmniPocket JSON backup selection, CSV statement staging, destination-account mapping, currency checks, explicit confirmation, duplicate suppression and local-first sync status.
 - Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
 - Statement CSV import: common date, description/narration, amount, currency, combined debit/credit and separate debit/credit columns, and category headers are recognized. Dates are normalized, the user maps rows to an active account, currency must match, and posting requires explicit confirmation. Exact account/date/type/amount/currency/description duplicates are skipped, including duplicates within the same statement.
@@ -38,14 +38,14 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 - A backup import currently creates an app-private working copy and renders its wealth snapshot. It is not yet a full Room database migration.
 - Statement import currently supports common CSV headers and one destination account per import. Bank-specific column mapping, richer duplicate heuristics and transaction edit/delete remain future work.
 - Native cloud sync is not connected in this slice. The UI says so plainly; no background upload occurs.
-- Native income and spending creation, goal creation, account creation and archive/restore are implemented against the local JSON working copy. Transaction edit/delete and goal edit/delete remain outstanding.
+- Native income and spending creation, transaction edit/delete, goal creation, monthly category budget creation, account creation and archive/restore are implemented against the local JSON working copy. Goal and budget editing/deletion remain outstanding.
 - The overview trend line is illustrative only and must be replaced with real balance history before release.
 - DadPay USSD remains a user-mediated handoff. Dialer launch is not payment confirmation.
 
 ## Next implementation gates
 
 1. Add a versioned Room-backed ledger and import the validated backup transactionally with rollback.
-2. Complete goal edit/delete flows and recurring transaction and category-budget models against the Kotlin financial engine.
+2. Complete goal and budget edit/delete flows, then add recurring transaction scheduling and calendar-based activity review.
 3. Expand CSV import with bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation.
 4. Define a sync provider contract and implement authenticated sync against the existing OmniPocket backend only after auth, conflict resolution, idempotency and encryption decisions are reviewed.
 5. Add fixtures shared with the web ledger and parity tests for all money-moving calculations.
