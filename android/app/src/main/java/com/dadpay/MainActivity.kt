@@ -35,6 +35,7 @@ import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeWealthRepository
 import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
+import com.dadpay.data.NativeAccountDraft
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -195,6 +196,34 @@ private fun OmniPocketApp() {
                 onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
                 stagedStatementRows = stagedStatementRows,
                 onClearStatementRows = { stagedStatementRows = emptyList() },
+                onAddAccount = { draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                wealthRepository.addAccountToStoredBackup(draft.name, draft.currency, draft.openingBalance)
+                            }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Account added on this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not add account.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onToggleAccountArchive = { accountId, archived ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { wealthRepository.setAccountArchived(accountId, archived) }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, if (archived) "Account archived." else "Account restored.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not update account.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
                 onConfirmStatementImport = { accountId ->
                     if (backupRaw == null) {
                         Toast.makeText(context, "Import an OmniPocket backup before posting statement rows.", Toast.LENGTH_LONG).show()
