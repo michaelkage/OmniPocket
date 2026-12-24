@@ -36,6 +36,7 @@ import com.dadpay.data.NativeWealthRepository
 import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
+import com.dadpay.data.NativeBudgetDraft
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -299,6 +300,23 @@ private fun OmniPocketApp() {
                             Toast.makeText(context, "Transaction deleted from this device.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not delete transaction.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onAddBudget = { draft ->
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                wealthRepository.addBudgetToStoredBackup(
+                                    draft.category, draft.month, draft.amount, draft.currency
+                                )
+                            }
+                        }
+                        result.onSuccess { updated ->
+                            backupRaw = updated
+                            Toast.makeText(context, "Monthly budget saved on this device.", Toast.LENGTH_SHORT).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not save budget.", Toast.LENGTH_LONG).show()
                         }
                     }
                 },
