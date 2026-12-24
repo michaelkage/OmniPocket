@@ -127,8 +127,8 @@ object OmniPocketBackupParser {
             fxRates = rates
         )
         val balances = FinancialEngine.balancesAt(state)
-        val unvaluedCurrencies = accounts.filterNot { it.archived }.map { it.currency }.distinct()
-            .filterNot { hasValuationRate(it, baseCurrency, baseCurrency, rates) }.sorted()
+        val unvaluedCurrencies = (accounts.filterNot { it.archived }.map { it.currency } + transactions.map { it.currency })
+            .distinct().filterNot { hasValuationRate(it, baseCurrency, baseCurrency, rates) }.sorted()
         val accountBalances = balances.map { row ->
             AccountBalancePreview(row.account.id, row.account.name, row.account.currency, row.balance, row.account.archived)
         }
@@ -147,8 +147,12 @@ object OmniPocketBackupParser {
                 status = tx.bankStatus ?: tx.status
             )
         }
-        val incomeTotal = transactions.filter { it.type == "income" && FinancialEngine.isFinanciallyEffective(it) }.sumOf { kotlin.math.abs(it.amount) }
-        val expenseTotal = transactions.filter { it.type == "expense" && FinancialEngine.isFinanciallyEffective(it) }.sumOf { kotlin.math.abs(it.amount) }
+        val incomeTotal = transactions
+            .filter { it.type == "income" && FinancialEngine.isFinanciallyEffective(it) }
+            .sumOf { FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate) }
+        val expenseTotal = transactions
+            .filter { it.type == "expense" && FinancialEngine.isFinanciallyEffective(it) }
+            .sumOf { FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate) }
         val goals = goalRows.mapIndexed { index, element ->
             val row = element.jsonObject
             FinanceGoal(
