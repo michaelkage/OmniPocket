@@ -129,6 +129,53 @@ class NativeWealthRepositoryTest {
         assertEquals(secondId, rows.single().jsonObject.getValue("id").jsonPrimitive.content)
     }
 
+
+    @Test
+    fun recurringSchedulePostsExplicitlyAndAdvancesMonthlyWithoutDateDrift() {
+        val scheduled = NativeWealthJsonMutations.appendRecurring(
+            fixture, "Rent", "expense", 75000.0, "cash", "2026-01-31",
+            "monthly", "Housing", "Monthly rent", "2026-03-31"
+        )
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(scheduled).jsonObject
+        val data = root.getValue("data").jsonObject
+        val item = data.getValue("recurringTransactions").jsonArray.single().jsonObject
+        val id = item.getValue("id").jsonPrimitive.content
+        assertEquals(0, data.getValue("transactions").jsonArray.size)
+        assertEquals("2026-01-31", item.getValue("nextDueDate").jsonPrimitive.content)
+
+        val first = NativeWealthJsonMutations.postRecurringOccurrence(scheduled, id, "2026-01-31")
+        val firstData = kotlinx.serialization.json.Json.parseToJsonElement(first).jsonObject.getValue("data").jsonObject
+        assertEquals(1, firstData.getValue("transactions").jsonArray.size)
+        val firstTx = firstData.getValue("transactions").jsonArray.single().jsonObject
+        assertEquals("2026-01-31", firstTx.getValue("date").jsonPrimitive.content)
+        assertEquals(id, firstTx.getValue("recurringId").jsonPrimitive.content)
+        assertEquals("2026-02-28", firstData.getValue("recurringTransactions").jsonArray.single().jsonObject.getValue("nextDueDate").jsonPrimitive.content)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWealthJsonMutations.postRecurringOccurrence(first, id, "2026-01-31")
+        }
+        val second = NativeWealthJsonMutations.postRecurringOccurrence(first, id, "2026-02-28")
+        val secondData = kotlinx.serialization.json.Json.parseToJsonElement(second).jsonObject.getValue("data").jsonObject
+        assertEquals("2026-03-31", secondData.getValue("recurringTransactions").jsonArray.single().jsonObject.getValue("nextDueDate").jsonPrimitive.content)
+        val third = NativeWealthJsonMutations.postRecurringOccurrence(second, id, "2026-03-31")
+        val thirdSchedule = kotlinx.serialization.json.Json.parseToJsonElement(third).jsonObject.getValue("data").jsonObject
+            .getValue("recurringTransactions").jsonArray.single().jsonObject
+        assertEquals("false", thirdSchedule.getValue("active").jsonPrimitive.content)
+    }
+
+    @Test
+    fun recurringOccurrenceCannotBePostedBeforeItsDueDate() {
+        val scheduled = NativeWealthJsonMutations.appendRecurring(
+            fixture, "Salary", "income", 250000.0, "cash", "2026-12-31",
+            "monthly", "Salary", "", null
+        )
+        val id = kotlinx.serialization.json.Json.parseToJsonElement(scheduled).jsonObject.getValue("data").jsonObject
+            .getValue("recurringTransactions").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWealthJsonMutations.postRecurringOccurrence(scheduled, id, "2027-01-31")
+        }
+    }
+
     private val fixture = """{
         "format":"omnipocket-backup","version":2,
         "data":{
