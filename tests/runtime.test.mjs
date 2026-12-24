@@ -874,4 +874,57 @@ const tx = (o) => ({
     "conflicting user corrections should not produce an overconfident suggestion");
   assert.equal(history[0].categorySource, "user", "learning must remain read-only");
 }
+
+// Recurring expense detection requires a stable cadence and ignores non-effective rows.
+{
+  const state = makeState({
+    accounts: [{ id: "rent-account", currency: "NGN", openingBalance: 0, archived: false }],
+    transactions: [
+      tx({ id: "rent-1", type: "expense", amount: 120000, category: "Rent", sourceAccountId: "rent-account", date: "2026-08-01", bankStatus: "posted" }),
+      tx({ id: "rent-2", type: "expense", amount: 121000, category: "Rent", sourceAccountId: "rent-account", date: "2026-09-01", bankStatus: "posted" }),
+      tx({ id: "rent-3", type: "expense", amount: 119000, category: "Rent", sourceAccountId: "rent-account", date: "2026-10-01", bankStatus: "posted" }),
+      tx({ id: "rent-pending", type: "expense", amount: 120000, category: "Rent", sourceAccountId: "rent-account", date: "2026-11-01", bankStatus: "pending" }),
+      tx({ id: "one-off", type: "expense", amount: 300000, category: "Travel", sourceAccountId: "rent-account", date: "2026-10-12", bankStatus: "posted" }),
+    ],
+  });
+  const before = JSON.stringify(state);
+  const patterns = E.recurringExpenses(state, new Date("2026-12-24T12:00:00"), 180);
+  const rent = patterns.find(item => item.label === "rent");
+  assert.ok(rent, "three stable monthly rent payments should be detected");
+  assert.equal(rent.cadence, "Monthly");
+  assert.equal(rent.occurrences, 3, "pending payments must not count as recurring occurrences");
+  assert.equal(rent.averageAmount, 120000);
+  assert.equal(rent.nextDate, "2026-11-01");
+  assert.equal(patterns.some(item => item.label === "travel"), false, "one-off expenses must not be classified as recurring");
+  assert.equal(JSON.stringify(state), before, "recurring detection must be read-only");
+}
+
+// Daily snapshots are idempotent per date/currency, bounded, and historical charts
+// revalue saved account balances using current FX without mutating source snapshots.
+{
+  const state = makeState({
+    settings: { baseCurrency: "NGN", fx: { rates: { NGN: { NGN: 1, USD: 1500 }, USD: { NGN: 1 / 1500, USD: 1 } } } },
+    accounts: [
+      { id: "cash-ngn", currency: "NGN", openingBalance: 100000, balance: 100000, archived: false },
+      { id: "cash-usd", currency: "USD", openingBalance: 100, balance: 100, archived: false },
+      { id: "old", currency: "NGN", openingBalance: 999999, balance: 999999, archived: true },
+    ],
+    transactions: [],
+  });
+  const day = new Date("2026-12-20T12:00:00");
+  const first = E.recordDailySnapshot(state, day);
+  assert.equal(first.value, 250000);
+  assert.equal(first.balances.length, 2, "archived accounts must not appear in historical net worth");
+  const snapshotCount = state.snapshots.length;
+  const repeated = E.recordDailySnapshot(state, day);
+  assert.equal(state.snapshots.length, snapshotCount, "recording the same day twice must replace rather than duplicate");
+  assert.equal(repeated.date, first.date);
+  state.settings.fx.rates.USD.NGN = 1600;
+  const before = JSON.stringify(state.snapshots);
+  const history = E.historicalNetWorth(state, 90);
+  assert.equal(history.at(-1).value, 260000, "historical values should revalue stored currency balances using current FX");
+  assert.equal(history.at(-1).recordedValue, 250000, "the original recorded value should remain available");
+  assert.equal(JSON.stringify(state.snapshots), before, "historical chart calculation must not mutate stored snapshots");
+}
+
 console.log("OmniPocket runtime behaviour tests passed");
