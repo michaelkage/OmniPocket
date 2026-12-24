@@ -40,6 +40,7 @@ let state = clone(DEFAULT_STATE);
 Object.defineProperty(window, "omnipocketState", { configurable:true, get:()=>state });
 let persistTimer = null;
 let persistenceReady = false;
+let persistenceConflict = false;
 let quickType = "expense";
 const ACTIVITY_PAGE_SIZE = 50;
 let activityFilterSignature = "";
@@ -48,6 +49,19 @@ let activityCursorRows = [];
 let activityCursorHasMore = false;
 let activityCursorLoading = false;
 let activityRequestSequence = 0;
+
+function showStorageConflict(message) {
+  persistenceConflict = true;
+  persistenceReady = false;
+  const notify = window.OmniPocketV1?.toast;
+  if (notify) notify(message);
+  else console.warn(message);
+}
+window.addEventListener("omnipocket:external-state-change", event => {
+  if (event.detail?.dbName === "omnipocket") {
+    showStorageConflict("This ledger changed in another tab. Reload before continuing so you do not overwrite newer entries.");
+  }
+});
 
 function emitStateEvent(event, detail = {}) { if (window.OmniPocketBus) OmniPocketBus.emit(event, { state, ...detail }); }
 function bindOmniPocketBus() { if (!window.OmniPocketBus || window.__omnipocketBusBound) return; window.__omnipocketBusBound = true; OmniPocketBus.on("account:updated", () => { renderAccounts(); renderFullViews(); renderGoal(); renderDashboard(); }); OmniPocketBus.on("transaction:updated", () => { rebuildBalances(); renderActivity(); renderGoal(); renderDashboard(); renderFullViews(); }); OmniPocketBus.on("goal:updated", () => { renderGoal(); renderFullViews(); renderDashboard(); }); OmniPocketBus.on("fx:updated", () => render()); OmniPocketBus.on("privacy:updated", () => render()); OmniPocketBus.on("dashboard:updated", () => renderDashboard()); OmniPocketBus.on("context:changed", payload => { renderContextBar(payload.context); renderAccounts(); renderGoal(); renderActivity(); renderDashboardContextWidgets(payload.context); }); OmniPocketBus.on("context:cleared", payload => { renderContextBar(payload.context); renderAccounts(); renderGoal(); renderActivity(); renderDashboardContextWidgets(payload.context); }); }
@@ -255,6 +269,7 @@ function flushPersistence() {
   // IndexedDB writes can take longer than the debounce window. Serialize them
   // so an older snapshot can never finish after, and overwrite, a newer one.
   persistenceQueue = persistenceQueue.catch(() => {}).then(async () => {
+    if (persistenceConflict) return;
     // IndexedDB is the primary store. Do not mirror every full-ledger snapshot
     // into synchronous localStorage: that duplicates serialization on the UI
     // thread and reintroduces the browser's small per-origin quota ceiling.
@@ -263,6 +278,10 @@ function flushPersistence() {
         await storage.save(snapshot);
         return;
       } catch (error) {
+        if (error?.code === "OMNI_CONFLICT") {
+          showStorageConflict("Another tab saved a newer ledger. Reload this tab to load the latest data.");
+          return;
+        }
         persistenceReady = false;
         console.warn("IndexedDB save failed; switching to local fallback.", error);
       }
@@ -1817,7 +1836,7 @@ async function loadActivityCursorPage({ reset = false } = {}) {
     fromDate: $("activityFromDate")?.value || "", toDate: $("activityToDate")?.value || "",
     type: $("activityTypeFilter")?.value || "all", status: $("activityStatusFilter")?.value || "all",
     category: $("activityCategoryFilter")?.value || "all", reviewOnly, includeSuperseded: reviewOnly,
-    searchTokens: reviewOnly ? [] : rawSearch.split(/\\s+/).filter(Boolean),
+    searchTokens: reviewOnly ? [] : rawSearch.split(/\s+/).filter(Boolean),
     accountSearchFields: state.accounts.map(a => ({ id: a.id, name: a.name, institution: a.institution })),
     accountIds: allowedIds, transactionId: context.scope === "transaction" ? context.transactionId : null
   };
