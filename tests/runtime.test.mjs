@@ -526,13 +526,13 @@ const tx = (o) => ({
   };
   const fakeIndexedDB = {
     open(dbName) {
-      if (!databases.has(dbName)) databases.set(dbName, { stores: new Map(), names: new Set() });
+      if (!databases.has(dbName)) databases.set(dbName, { stores: new Map(), names: new Set(), keyPaths: new Map() });
       const database = databases.get(dbName);
       const makeStore = (name, options = {}) => {
         if (!database.stores.has(name)) database.stores.set(name, new Map());
         const rows = database.stores.get(name);
         const store = {
-          keyPath: options.keyPath || null,
+          keyPath: options.keyPath || database.keyPaths.get(name) || null,
           indexNames: { contains: () => false },
           createIndex: () => ({}),
           get: key => makeRequest(rows.has(key) ? rows.get(key) : undefined),
@@ -543,6 +543,7 @@ const tx = (o) => ({
             return makeRequest(resolvedKey);
           },
           delete: key => { rows.delete(key); return makeRequest(undefined); },
+          clear: () => { rows.clear(); return makeRequest(undefined); },
         };
         return store;
       };
@@ -550,12 +551,13 @@ const tx = (o) => ({
         objectStoreNames: { contains: name => database.names.has(name) },
         createObjectStore: (name, options) => {
           database.names.add(name);
+          database.keyPaths.set(name, options?.keyPath || null);
           return makeStore(name, options);
         },
         close: () => {},
         transaction: names => {
           const tx = {
-            objectStore: name => makeStore(name),
+            objectStore: name => makeStore(name, { keyPath: database.keyPaths.get(name) }),
             error: null,
             oncomplete: null, onerror: null, onabort: null,
             abort() { this.onabort && this.onabort(); },
@@ -598,6 +600,23 @@ const tx = (o) => ({
   const loaded = await store.load();
   assert.equal(loaded.schemaVersion, 8);
   assert.deepEqual(loaded.accounts, [{ id: "a" }]);
+
+  // The durable outbox is idempotent by job ID and acknowledges only explicit removals.
+  await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 10 });
+  await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 11 });
+  assert.deepEqual(await store.listOutbox(), [
+    { id: "job-1", type: "bank-sync", accountId: "a", createdAt: 11 }
+  ], "retrying enqueue with the same ID must not duplicate the job");
+  await store.removeOutbox("job-1");
+  assert.deepEqual(await store.listOutbox(), [], "acknowledged jobs must leave the durable queue");
+
+  legacy.set("omnipocket.offline.queue.v1", JSON.stringify([
+    { id: "legacy-job", type: "bank-sync", accountId: "a", createdAt: 5 }
+  ]));
+  assert.equal(await store.migrateLegacyOutbox("omnipocket.offline.queue.v1"), 1);
+  assert.equal(legacy.has("omnipocket.offline.queue.v1"), false,
+    "legacy queue must be removed only after its IndexedDB migration commits");
+  assert.equal((await store.listOutbox())[0].id, "legacy-job");
 
   // Save must snapshot by value, not alias the caller's object.
   const mutable = { schemaVersion: 8, accounts: [] };
