@@ -33,7 +33,9 @@ The root web app, JavaScript domain engine, IndexedDB persistence, Supabase prov
 
 - [x] Establish Android Gradle application module and Compose baseline.
 - [x] Import DadPay USSD, SIM routing, local beneficiary, diagnostics and UI foundations with its unit tests.
+- [x] Add a read-only native preview for existing OmniPocket JSON backups, with parser tests.
 - [ ] Build a unified OmniPocket native shell and navigation across Wealth, Activity, Accounts, Goals, Import and Pay.
+- [ ] Turn the read-only backup preview into a verified, transactional import after the Kotlin domain and persistence layers are ready.
 - [ ] Port the financial domain into a Kotlin module with parity tests against the JavaScript engine.
 - [ ] Add explicit, tested data migration and backup/restore between web and Android.
 - [ ] Connect native sync to the existing Supabase provider boundary.
