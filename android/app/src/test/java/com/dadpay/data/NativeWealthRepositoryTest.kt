@@ -176,6 +176,20 @@ class NativeWealthRepositoryTest {
         }
     }
 
+
+    @Test
+    fun recurringOccurrenceCannotBePostedAheadOfItsDueDate() {
+        val scheduled = NativeWealthJsonMutations.appendRecurring(
+            fixture, "Salary", "income", 250000.0, "cash", "2026-12-31",
+            "monthly", "Salary", "", null
+        )
+        val id = kotlinx.serialization.json.Json.parseToJsonElement(scheduled).jsonObject.getValue("data").jsonObject
+            .getValue("recurringTransactions").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWealthJsonMutations.postRecurringOccurrence(scheduled, id, "2026-12-31")
+        }
+    }
+
     private val fixture = """{
         "format":"omnipocket-backup","version":2,
         "data":{
