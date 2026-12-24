@@ -286,7 +286,7 @@ private fun ActivityContent(
     onEditTransaction: (String, NativeTransactionDraft) -> Unit,
     onDeleteTransaction: (String) -> Unit
 ) {
-    if (preview == null) return EmptySection("No activity yet."), "Import your existing OmniPocket backup to review transactions.", onImportBackup)
+    if (preview == null) return EmptySection("No activity yet.", "Import your existing OmniPocket backup to review transactions.", onImportBackup)
     var filter by remember { mutableStateOf("All") }
     val filtered = preview.transactions.filter {
         filter == "All" || (filter == "Income" && it.type == "income") || (filter == "Spending" && it.type == "expense")
