@@ -602,7 +602,7 @@ private fun GoalRow(goal: GoalProgressPreview, expanded: Boolean = false) {
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFFE8EEE8))) {
                 Box(Modifier.fillMaxWidth((goal.percentage / 100.0).toFloat().coerceIn(0f, 1f)).height(8.dp).clip(CircleShape).background(DadPayEmerald))
             }
-            Text(goal.currency + " " + money(goal.current) + " of " + money(goal.target), fontSize = 11.sp, color = DadPayMuted)
+            Text(currencyMark(goal.currency) + money(goal.current) + " of " + money(goal.target), fontSize = 11.sp, color = DadPayMuted)
         }
     }
 }
@@ -610,7 +610,18 @@ private fun GoalRow(goal: GoalProgressPreview, expanded: Boolean = false) {
 @Composable
 private fun SectionSpacer() { Spacer(Modifier.height(8.dp)) }
 
-private fun currencyMark(code: String): String = when (code.uppercase()) {\n    "NGN" -> "₦"; "USD" -> "$"; "GBP" -> "£"; "EUR" -> "€"; "GHS" -> "₵"; "KES" -> "KSh "; "ZAR" -> "R"\n    else -> code.uppercase() + " " \n}\n\nprivate fun money(value: Double): String = String.format(Locale.US, "%,.2f", value)
+private fun currencyMark(code: String): String = when (code.uppercase()) {
+    "NGN" -> "₦"
+    "USD" -> "$"
+    "GBP" -> "£"
+    "EUR" -> "€"
+    "GHS" -> "₵"
+    "KES" -> "KSh "
+    "ZAR" -> "R"
+    else -> code.uppercase() + " "
+}
+
+private fun money(value: Double): String = String.format(Locale.US, "%,.2f", value)
 
 
 @Composable
