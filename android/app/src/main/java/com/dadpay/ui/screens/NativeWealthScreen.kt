@@ -612,7 +612,7 @@ private fun SectionSpacer() { Spacer(Modifier.height(8.dp)) }
 
 private fun currencyMark(code: String): String = when (code.uppercase()) {
     "NGN" -> "₦"
-    "USD" -> "\\$"
+    "USD" -> "\$"
     "GBP" -> "£"
     "EUR" -> "€"
     "GHS" -> "₵"
