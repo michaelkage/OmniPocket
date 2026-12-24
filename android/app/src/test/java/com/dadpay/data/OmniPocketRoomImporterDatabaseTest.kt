@@ -41,6 +41,11 @@ class OmniPocketRoomImporterDatabaseTest {
 
         assertEquals("cash", database.accounts().getAll().single().id)
         assertEquals("tx-1", database.transactions().page(10, 0).single().id)
+        assertEquals("goal-1", database.goals().getAll().single().id)
+        assertEquals("budget-1", database.budgets().getAll().single().id)
+        assertEquals("rec-1", database.recurringTransactions().getAll().single().id)
+        assertEquals("2026-12-01", database.recurringTransactions().getAll().single().nextDueDate)
+        assertEquals("snap-1", database.snapshots().latest(10).single().id)
         assertEquals("pending-1", database.outbox().byStatus("pending").single().id)
         assertEquals("\"cursor-7\"", database.metadata().get("bank.sync.cursor")?.valueJson)
         assertEquals("\"NGN\"", database.metadata().get("backup.settings")?.valueJson
@@ -78,10 +83,10 @@ class OmniPocketRoomImporterDatabaseTest {
             "settings":{"baseCurrency":"NGN"},
             "accounts":[{"id":"cash","name":"Cash","currency":"NGN","openingBalance":1000,"archived":false}],
             "transactions":[{"id":"tx-1","date":"2026-12-24","type":"expense","amount":1200,"currency":"NGN","sourceAccountId":"cash"}],
-            "goals":[],
-            "budgets":[],
-            "recurringTransactions":[],
-            "snapshots":[]
+            "goals":[{"id":"goal-1","name":"Emergency fund","target":50000,"currency":"NGN","accountIds":["cash"]}],
+            "budgets":[{"id":"budget-1","category":"Food","month":"2026-12","amount":10000,"currency":"NGN"}],
+            "recurringTransactions":[{"id":"rec-1","title":"Rent","type":"expense","amount":75000,"accountId":"cash","startDate":"2026-12-01","nextDueDate":"2026-12-01","cadence":"monthly","active":true}],
+            "snapshots":[{"id":"snap-1","date":"2026-12-20","baseCurrency":"NGN","value":100000}]
           }
         }
     """.trimIndent()
