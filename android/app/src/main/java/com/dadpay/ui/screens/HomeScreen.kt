@@ -33,6 +33,7 @@ fun HomeScreen(
     onSetup: () -> Unit,
     onSendMoney: () -> Unit,
     onTopUpKuda: () -> Unit,
+    onImportWealthBackup: () -> Unit,
     sims: List<SimInfo>,
     preferredSimId: Int?,
     onDial: (String) -> Unit,
@@ -51,13 +52,13 @@ fun HomeScreen(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "Hello, Dad",
+                    text = "OmniPocket",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = DadPayCharcoal
                 )
                 Text(
-                    text = "What would you like to do?",
+                    text = "Your money, in one place.",
                     fontSize = 19.sp,
                     color = DadPayCharcoal
                 )
@@ -71,10 +72,18 @@ fun HomeScreen(
         }
 
         Text(
-            text = "BANKING",
+            text = "WEALTH & BANKING",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = DadPayCharcoal
+        )
+        DashboardActionCard(
+            title = "PREVIEW WEALTH BACKUP",
+            subtitle = "Safely inspect your existing accounts and financial records",
+            onClick = onImportWealthBackup,
+            color = DadPayCharcoal,
+            height = 82,
+            outlined = true
         )
         DashboardActionCard(
             title = "SEND MONEY",
