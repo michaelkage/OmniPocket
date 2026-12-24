@@ -24,7 +24,8 @@ import kotlinx.serialization.json.contentOrNull
  * the original file selected by the user.
  */
 class NativeWealthRepository(context: Context) {
-    private val backupFile = File(context.applicationContext.filesDir, "omnipocket-wealth-backup.json")
+    private val appContext = context.applicationContext
+    private val backupFile = File(appContext.filesDir, "omnipocket-wealth-backup.json")
 
     @Synchronized
     fun readBackup(): String? {
@@ -151,6 +152,11 @@ class NativeWealthRepository(context: Context) {
         )
         saveBackup(updated)
         return updated
+    }
+
+    /** Mirrors the JSON recovery copy into normalized local storage. JSON remains the recovery source. */
+    suspend fun syncBackupToRoom(rawJson: String) {
+        OmniPocketRoomImporter(OmniPocketDatabase.getInstance(appContext)).replaceFromBackup(rawJson)
     }
 
     @Synchronized
