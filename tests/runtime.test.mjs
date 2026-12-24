@@ -537,6 +537,21 @@ const tx = (o) => ({
           createIndex: () => ({}),
           get: key => makeRequest(rows.has(key) ? rows.get(key) : undefined),
           getAll: () => makeRequest([...rows.values()]),
+          openCursor: () => {
+            const request = { result: null, onsuccess: null, onerror: null };
+            const values = [...rows.values()];
+            let index = 0;
+            const advance = () => {
+              const value = values[index];
+              request.result = value === undefined ? null : {
+                value,
+                continue: () => { index++; advance(); }
+              };
+              request.onsuccess && request.onsuccess();
+            };
+            setTimeout(advance, 0);
+            return request;
+          },
           put: (value, key) => {
             const resolvedKey = key ?? (store.keyPath ? value?.[store.keyPath] : undefined);
             rows.set(resolvedKey, value);
@@ -600,6 +615,36 @@ const tx = (o) => ({
   const loaded = await store.load();
   assert.equal(loaded.schemaVersion, 8);
   assert.deepEqual(loaded.accounts, [{ id: "a" }]);
+
+  // IndexedDB can calculate balances without materializing the transaction array.
+  await store.save({
+    schemaVersion: 8,
+    settings: { baseCurrency: "NGN", fx: { rates: { NGN: { USD: 1 / 1500 }, USD: { NGN: 1500 } } } },
+    accounts: [
+      { id: "cash", currency: "NGN", openingBalance: 1000, archived: false },
+      { id: "dollar", currency: "USD", openingBalance: 10, archived: false },
+      { id: "archived", currency: "NGN", openingBalance: 9000, archived: true },
+    ],
+    transactions: [
+      { id: "income", type: "income", amount: 100, sourceAccountId: "cash", currency: "NGN", status: "recorded" },
+      { id: "expense", type: "expense", amount: 50, sourceAccountId: "cash", currency: "NGN", status: "recorded" },
+      { id: "transfer", type: "transfer", amount: 1500, sourceAccountId: "cash", destinationAccountId: "dollar", currency: "NGN", status: "recorded" },
+      { id: "adjustment", type: "adjustment", amount: 20, sourceAccountId: "cash", currency: "NGN", adjustmentSign: -1, status: "recorded" },
+      { id: "pending", type: "expense", amount: 900, sourceAccountId: "cash", currency: "NGN", bankStatus: "pending", status: "recorded" },
+      { id: "review", type: "income", amount: 700, sourceAccountId: "cash", currency: "NGN", status: "needs_review" },
+    ],
+  });
+  const balanceSummary = await store.getAccountBalanceSummary([
+    { id: "cash", currency: "NGN", openingBalance: 1000 },
+    { id: "dollar", currency: "USD", openingBalance: 10 },
+    { id: "archived", currency: "NGN", openingBalance: 9000 },
+  ], { baseCurrency: "NGN", fx: { rates: { NGN: { USD: 1 / 1500 }, USD: { NGN: 1500 } } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(balanceSummary.accounts)), [
+    { id: "cash", openingBalance: 1000, balance: -470, currency: "NGN" },
+    { id: "dollar", openingBalance: 10, balance: 11, currency: "USD" },
+    { id: "archived", openingBalance: 9000, balance: 9000, currency: "NGN" },
+  ], "balance projection must apply effective activity, FX transfers and signed adjustments while excluding pending/review rows");
+  assert.equal(balanceSummary.effectiveTransactionCount, 4);
 
   // The durable outbox is idempotent by job ID and acknowledges only explicit removals.
   await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 10 });
