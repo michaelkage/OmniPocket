@@ -23,7 +23,10 @@ import kotlinx.serialization.json.contentOrNull
  * byte-preserving; native transaction/goal writes update this copy without touching
  * the original file selected by the user.
  */
-class NativeWealthRepository(context: Context) {
+class NativeWealthRepository(
+    context: Context,
+    private val roomSync: (suspend (String) -> Unit)? = null
+) {
     private val appContext = context.applicationContext
     private val backupFile = File(appContext.filesDir, "omnipocket-wealth-backup.json")
 
@@ -156,7 +159,12 @@ class NativeWealthRepository(context: Context) {
 
     /** Mirrors the JSON recovery copy into normalized local storage. JSON remains the recovery source. */
     suspend fun syncBackupToRoom(rawJson: String) {
-        OmniPocketRoomImporter(OmniPocketDatabase.getInstance(appContext)).replaceFromBackup(rawJson)
+        val injectedSync = roomSync
+        if (injectedSync != null) {
+            injectedSync(rawJson)
+        } else {
+            OmniPocketRoomImporter(OmniPocketDatabase.getInstance(appContext)).replaceFromBackup(rawJson)
+        }
     }
 
     /** Saves an imported backup only if its normalized Room mirror can be replaced too. */
