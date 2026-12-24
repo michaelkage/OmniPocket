@@ -219,7 +219,7 @@ fun RecurringCalendarScreen(
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 private fun currencyMark(code: String) = when (code.uppercase()) {
-    "NGN" -> "₦"; "USD" -> "\\$"; "GBP" -> "£"; "EUR" -> "€"; "GHS" -> "₵"; "KES" -> "KSh "; "ZAR" -> "R"
+    "NGN" -> "₦"; "USD" -> "\$"; "GBP" -> "£"; "EUR" -> "€"; "GHS" -> "₵"; "KES" -> "KSh "; "ZAR" -> "R"
     else -> code.uppercase() + " "
 }
 private fun money(value: Double) = String.format(Locale.US, "%,.2f", value)
