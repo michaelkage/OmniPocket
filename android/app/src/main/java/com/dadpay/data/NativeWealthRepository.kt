@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -90,6 +91,16 @@ class NativeWealthRepository(context: Context) {
         )
         saveBackup(updated.rawJson)
         return updated.result
+    }
+
+    @Synchronized
+    fun addBudgetToStoredBackup(category: String, month: String, amount: Double, currency: String): String {
+        val updated = NativeWealthJsonMutations.appendBudget(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            category, month, amount, currency
+        )
+        saveBackup(updated)
+        return updated
     }
 
     @Synchronized
@@ -303,6 +314,32 @@ internal object NativeWealthJsonMutations {
         require(found) { "Account could not be found." }
         val updatedData = JsonObject(data + ("accounts" to updatedAccounts))
         return JsonObject(root + ("data" to updatedData)).toString()
+    }
+
+    fun appendBudget(rawJson: String, category: String, month: String, amount: Double, currency: String): String {
+        require(category.isNotBlank()) { "Choose a budget category." }
+        require(runCatching { YearMonth.parse(month) }.isSuccess) { "Choose a valid budget month." }
+        require(amount.isFinite() && amount > 0.0) { "Enter a budget limit greater than zero." }
+        val normalizedCurrency = currency.trim().uppercase()
+        require(normalizedCurrency.matches(Regex("[A-Z]{3}"))) { "Use a three-letter currency code." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val current = data["budgets"] as? JsonArray ?: JsonArray(emptyList())
+        val duplicate = current.any { element ->
+            val row = element.jsonObject
+            row["month"]?.jsonPrimitive?.contentOrNull == month &&
+                row["category"]?.jsonPrimitive?.contentOrNull.equals(category.trim(), ignoreCase = true) &&
+                row["currency"]?.jsonPrimitive?.contentOrNull.equals(normalizedCurrency, ignoreCase = true)
+        }
+        require(!duplicate) { "A budget already exists for this category, month and currency." }
+        val budget = buildJsonObject {
+            put("id", JsonPrimitive(UUID.randomUUID().toString()))
+            put("category", JsonPrimitive(category.trim()))
+            put("month", JsonPrimitive(month))
+            put("amount", JsonPrimitive(amount))
+            put("currency", JsonPrimitive(normalizedCurrency))
+        }
+        return JsonObject(root + ("data" to JsonObject(data + ("budgets" to JsonArray(current + budget))))).toString()
     }
 
     fun appendGoal(rawJson: String, name: String, target: Double, currency: String, accountIds: List<String>): String {
