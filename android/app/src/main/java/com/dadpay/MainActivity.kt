@@ -29,6 +29,7 @@ import androidx.navigation.navArgument
 import com.dadpay.data.PreferencesRepository
 import com.dadpay.data.OmniPocketBackupParser
 import com.dadpay.data.OmniPocketBackupPreview
+import com.dadpay.data.StatementCsvParser
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -37,6 +38,7 @@ import com.dadpay.telecom.UssdEngine
 import com.dadpay.ui.screens.AmountScreen
 import com.dadpay.ui.screens.BeneficiaryScreen
 import com.dadpay.ui.screens.HomeScreen
+import com.dadpay.ui.screens.NativeWealthScreen
 import com.dadpay.ui.screens.NewRecipientScreen
 import com.dadpay.ui.screens.SetupScreen
 import com.dadpay.ui.screens.WealthBackupPreviewScreen
@@ -74,9 +76,35 @@ private fun OmniPocketApp() {
                 }
                 result.onSuccess { preview ->
                     backupPreview = preview
-                    navController.navigate("wealth-backup")
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }.onFailure { error ->
                     Toast.makeText(context, error.message ?: "Could not read this backup.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val statementPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Could not read the selected statement.")
+                    }
+                    StatementCsvParser.parse(raw)
+                }
+                result.onSuccess { rows ->
+                    Toast.makeText(
+                        context,
+                        "Detected ${rows.size} statement rows. They are staged only; no ledger entries were created.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Could not read this statement.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -139,13 +167,21 @@ private fun OmniPocketApp() {
             .safeDrawingPadding()
     ) {
         composable("home") {
+            NativeWealthScreen(
+                preview = backupPreview,
+                onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
+                onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
+                onBanking = { navController.navigate("banking") },
+                onSetup = { navController.navigate("setup") }
+            )
+        }
+
+        composable("banking") {
             HomeScreen(
                 onSetup = { navController.navigate("setup") },
                 onSendMoney = { navController.navigate("beneficiaries") },
                 onImportWealthBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
-                onTopUpKuda = {
-                    navController.navigate(amountRoute(TransactionMode.KUDA_TOPUP))
-                },
+                onTopUpKuda = { navController.navigate(amountRoute(TransactionMode.KUDA_TOPUP)) },
                 sims = sims,
                 preferredSimId = preferredSimId,
                 onDial = { code -> dial(code) },
