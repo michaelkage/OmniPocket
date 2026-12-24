@@ -82,6 +82,8 @@ fun NativeWealthScreen(
     onAddAccount: (NativeAccountDraft) -> Unit,
     onToggleAccountArchive: (String, Boolean) -> Unit,
     onAddTransaction: (NativeTransactionDraft) -> Unit,
+    onEditTransaction: (String, NativeTransactionDraft) -> Unit,
+    onDeleteTransaction: (String) -> Unit,
     onAddGoal: (NativeGoalDraft) -> Unit,
     onBanking: () -> Unit,
     onSetup: () -> Unit
@@ -126,7 +128,7 @@ fun NativeWealthScreen(
         when (selectedTab) {
             WealthTab.OVERVIEW -> OverviewContent(preview, onImportBackup, onBanking)
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup, onAddAccount, onToggleAccountArchive)
-            WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction)
+            WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction, onEditTransaction, onDeleteTransaction)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
@@ -280,14 +282,18 @@ private fun AccountsContent(
 private fun ActivityContent(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
-    onAddTransaction: (NativeTransactionDraft) -> Unit
+    onAddTransaction: (NativeTransactionDraft) -> Unit,
+    onEditTransaction: (String, NativeTransactionDraft) -> Unit,
+    onDeleteTransaction: (String) -> Unit
 ) {
-    if (preview == null) return EmptySection("No activity yet.", "Import your existing OmniPocket backup to review transactions.", onImportBackup)
+    if (preview == null) return EmptySection("No activity yet."), "Import your existing OmniPocket backup to review transactions.", onImportBackup)
     var filter by remember { mutableStateOf("All") }
     val filtered = preview.transactions.filter {
         filter == "All" || (filter == "Income" && it.type == "income") || (filter == "Spending" && it.type == "expense")
     }
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingTransaction by remember { mutableStateOf<TransactionPreview?>(null) }
+    var pendingDeleteId by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -308,7 +314,7 @@ private fun ActivityContent(
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtered) { TransactionRow(it, expanded = true) }
+            items(filtered) { transaction -> TransactionRow(transaction, expanded = true, onClick = { editingTransaction = transaction }) }
         }
     }
     if (showAddDialog) {
@@ -316,6 +322,24 @@ private fun ActivityContent(
             accounts = preview.accountBalances.filterNot { it.archived },
             onDismiss = { showAddDialog = false },
             onSave = { draft -> onAddTransaction(draft); showAddDialog = false }
+        )
+    }
+    editingTransaction?.let { transaction ->
+        TransactionEntryDialog(
+            accounts = preview.accountBalances.filterNot { it.archived },
+            initial = transaction,
+            onDismiss = { editingTransaction = null },
+            onSave = { draft -> onEditTransaction(transaction.id, draft); editingTransaction = null },
+            onDelete = { pendingDeleteId = transaction.id; editingTransaction = null }
+        )
+    }
+    pendingDeleteId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteId = null },
+            title = { Text("Delete transaction?") },
+            text = { Text("This removes the selected ledger entry from this device's working copy. This cannot be undone.") },
+            confirmButton = { TextButton(onClick = { onDeleteTransaction(id); pendingDeleteId = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") } }
         )
     }
 }
@@ -496,11 +520,11 @@ private fun AccountRow(
 }
 
 @Composable
-private fun TransactionRow(transaction: TransactionPreview, expanded: Boolean = false) {
+private fun TransactionRow(transaction: TransactionPreview, expanded: Boolean = false, onClick: (() -> Unit)? = null) {
     val positive = transaction.type == "income"
     val amountColor = if (positive) DadPayEmerald else DadPayCharcoal
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).clickable(enabled = onClick != null) { onClick?.invoke() }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(if (positive) Color(0xFFE5F2E9) else Color(0xFFF5ECE7)), contentAlignment = Alignment.Center) {
@@ -541,21 +565,23 @@ private fun money(value: Double): String = String.format(Locale.US, "%,.2f", val
 @Composable
 private fun TransactionEntryDialog(
     accounts: List<AccountBalancePreview>,
+    initial: TransactionPreview? = null,
     onDismiss: () -> Unit,
-    onSave: (NativeTransactionDraft) -> Unit
+    onSave: (NativeTransactionDraft) -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
-    var type by remember { mutableStateOf("expense") }
-    var amount by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
-    var category by remember { mutableStateOf("Other") }
-    var note by remember { mutableStateOf("") }
-    var accountId by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.id.orEmpty()) }
+    var type by remember(initial) { mutableStateOf(initial?.type ?: "expense") }
+    var amount by remember(initial) { mutableStateOf(initial?.amount?.toString() ?: "") }
+    var date by remember(initial) { mutableStateOf(initial?.date ?: LocalDate.now().toString()) }
+    var category by remember(initial) { mutableStateOf(initial?.category ?: "Other") }
+    var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
+    var accountId by remember(accounts, initial) { mutableStateOf(initial?.accountId ?: accounts.firstOrNull()?.id.orEmpty()) }
     var accountMenu by remember { mutableStateOf(false) }
     var validation by remember { mutableStateOf<String?>(null) }
     val selected = accounts.firstOrNull { it.id == accountId }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add transaction") },
+        title = { Text(if (initial == null) "Add transaction" else "Edit transaction") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -597,7 +623,10 @@ private fun TransactionEntryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
                 val parsedAmount = amount.toDoubleOrNull()
                 when {
                     selected == null -> validation = "Choose an account."
@@ -605,7 +634,8 @@ private fun TransactionEntryDialog(
                     !date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> validation = "Use YYYY-MM-DD for the date."
                     else -> onSave(NativeTransactionDraft(accountId, type, parsedAmount, date, category, note))
                 }
-            }) { Text("Save transaction") }
+            }) { Text(if (initial == null) "Save transaction" else "Save changes") }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
