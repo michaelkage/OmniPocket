@@ -526,29 +526,49 @@ const tx = (o) => ({
   };
   const fakeIndexedDB = {
     open(dbName) {
-      if (!databases.has(dbName)) databases.set(dbName, new Map());
-      const rows = databases.get(dbName);
-      const store = {
-        get: key => makeRequest(rows.has(key) ? rows.get(key) : undefined),
-        put: (value, key) => { rows.set(key, value); return makeRequest(key); },
-        delete: key => { rows.delete(key); return makeRequest(undefined); },
+      if (!databases.has(dbName)) databases.set(dbName, { stores: new Map(), names: new Set() });
+      const database = databases.get(dbName);
+      const makeStore = (name, options = {}) => {
+        if (!database.stores.has(name)) database.stores.set(name, new Map());
+        const rows = database.stores.get(name);
+        const store = {
+          keyPath: options.keyPath || null,
+          indexNames: { contains: () => false },
+          createIndex: () => ({}),
+          get: key => makeRequest(rows.has(key) ? rows.get(key) : undefined),
+          getAll: () => makeRequest([...rows.values()]),
+          put: (value, key) => {
+            const resolvedKey = key ?? (store.keyPath ? value?.[store.keyPath] : undefined);
+            rows.set(resolvedKey, value);
+            return makeRequest(resolvedKey);
+          },
+          delete: key => { rows.delete(key); return makeRequest(undefined); },
+        };
+        return store;
       };
       const db = {
-        objectStoreNames: { contains: () => true },
-        createObjectStore: () => {},
-        transaction: () => {
+        objectStoreNames: { contains: name => database.names.has(name) },
+        createObjectStore: (name, options) => {
+          database.names.add(name);
+          return makeStore(name, options);
+        },
+        close: () => {},
+        transaction: names => {
           const tx = {
-            objectStore: () => store,
+            objectStore: name => makeStore(name),
             error: null,
             oncomplete: null, onerror: null, onabort: null,
+            abort() { this.onabort && this.onabort(); },
           };
-          // IndexedDB completes only after request callbacks; defer the fake transaction completion accordingly.
           setTimeout(() => setTimeout(() => tx.oncomplete && tx.oncomplete(), 0), 0);
           return tx;
         },
       };
-      const request = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null };
-      setTimeout(() => request.onsuccess && request.onsuccess(), 0);
+      const request = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null, transaction: null };
+      setTimeout(() => {
+        if (database.names.size === 0 && request.onupgradeneeded) request.onupgradeneeded({ target: { transaction: null } });
+        request.onsuccess && request.onsuccess();
+      }, 0);
       return request;
     },
   };
