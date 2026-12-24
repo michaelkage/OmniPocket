@@ -94,20 +94,32 @@ assert(app.includes("let persistenceQueue = Promise.resolve()"), "persistence mu
 assert(app.includes("persistenceQueue = persistenceQueue.catch(() => {}).then(async () =>"), "each persistence snapshot must wait for the prior write");
 assert(app.includes("return persistenceQueue;"), "flushPersistence must expose the queued write for deterministic callers");
 const storage = fs.readFileSync("storage.js", "utf8");
+const srcStorageLoad = storage.slice(storage.indexOf("async load()"), storage.indexOf("async save("));
 assert(storage.includes("if (this.dbPromise === tracked) this.dbPromise = null"), "failed IndexedDB opens must be retryable");
 assert(storage.includes("if (settled) {\n          db.close();"), "late IndexedDB opens must close their connection");
 assert(storage.includes("tx.onabort = () => reject(tx.error || new Error(\"OmniPocket clear was aborted.\"))"), "storage clear must reject on aborted transactions");
 assert(storage.includes("OmniPocket read was aborted."), "storage reads must reject on aborted transactions");
 assert(storage.includes("tx.oncomplete = () => resolve(result)"), "storage reads must wait for transaction completion before resolving");
 assert(storage.includes("localStorage.removeItem(this.legacyKey)"), "clearing and migration must remove the legacy fallback to prevent stale data resurrection");
-const legacyMigration = storage.slice(storage.indexOf("// One-time migration from the V1 localStorage snapshot"), storage.indexOf("    return null;", storage.indexOf("// One-time migration from the V1 localStorage snapshot")));
-assert(legacyMigration.indexOf("await this.save(legacy);") < legacyMigration.indexOf("localStorage.removeItem(this.legacyKey);"), "legacy localStorage data must only be removed after its IndexedDB write commits");
+const bootstrapMigration = app.slice(app.indexOf("async function bootstrapStorage()"), app.indexOf("\nfunction migrateState"));
+assert(bootstrapMigration.indexOf("state = migrateState(loaded || loadState());") < bootstrapMigration.indexOf("await storage.save(state);"), "bootstrap must normalize legacy data before committing it to normalized stores");
+assert(storage.includes("tx.oncomplete = () => {\n        this.cache = nextCache;"), "normalized persistence must wait for the IndexedDB transaction to commit");
+assert(storage.includes("localStorage.removeItem(this.legacyKey)"), "legacy localStorage data must only be removed after normalized persistence commits");
 assert(app.includes("persistenceReady = false;"), "failed IndexedDB saves must switch persistence to local fallback");
+
+const activityPaging = app.slice(app.indexOf("async function loadActivityCursorPage"), app.indexOf("function renderFullViews"));
+assert(activityPaging.includes("storage.getTransactionPage(options)"), "Activity must query the indexed transaction page API");
+assert(activityPaging.includes("activityRequestSequence"), "stale Activity page responses must not overwrite newer filters");
+assert(activityPaging.includes("activityCursorRows.concat(page.items)"), "Load more must append rather than replace earlier Activity pages");
+assert(app.includes("data-activity-load-more"), "Activity must expose a working load-more control");
+assert(app.includes('window.addEventListener("omnipocket:external-state-change"'), "other-tab commits must trigger a visible stale-ledger warning");
+assert(app.includes("if (persistenceConflict) return;"), "a stale tab must stop writing instead of falling back over newer data");
+
 const persistenceBlock = app.slice(app.indexOf("function flushPersistence()"), app.indexOf("function account(id)"));
 assert(persistenceBlock.includes("await storage.save(snapshot);\n        return;"), "healthy IndexedDB writes must return without a synchronous localStorage mirror");
 assert(persistenceBlock.includes("if (persistenceReady)"), "IndexedDB must remain the primary persistence path");
 assert(persistenceBlock.includes("localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, __omnipocketFallback: true }));"), "localStorage fallback must be marked so it can supersede stale IndexedDB state");
-assert(storage.includes("candidate.__omnipocketFallback === true"), "storage load must detect a newer recovery snapshot before reading IndexedDB");
+assert(srcStorageLoad.includes("fallback?.__omnipocketFallback"), "storage load must detect a marked recovery snapshot before reading IndexedDB");
 assert(storage.includes("this.available = false"), "storage adapter must expose IndexedDB failure state");
 assert(persistenceBlock.indexOf("await storage.save(snapshot);") < persistenceBlock.indexOf("localStorage.setItem(STORAGE_KEY"), "localStorage fallback must only run after IndexedDB is unavailable or fails");
 assert(app.includes("Could not persist OmniPocket state to local storage."), "local fallback failures must be reported independently");

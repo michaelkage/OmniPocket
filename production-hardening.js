@@ -5,13 +5,20 @@
   const $ = id => document.getElementById(id);
   const toast = message => window.OmniPocketV1?.toast ? window.OmniPocketV1.toast(message) : console.info(message);
 
-  function readQueue() {
+  let queueCache = null;
+  let durableQueueReady = false;
+
+  function readLegacyQueue() {
     try { const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); return Array.isArray(q) ? q : []; }
     catch { return []; }
   }
-  function writeQueue(q) {
+  function readQueue() {
+    return Array.isArray(queueCache) ? queueCache : readLegacyQueue();
+  }
+  function writeLegacyQueue(q) {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-50)));
-    updateQueueBadge(q.length);
+    queueCache = q.slice(-50);
+    updateQueueBadge(queueCache.length);
   }
   function updateQueueBadge(count = readQueue().length) {
     let el = $("offlineQueueStatus");
@@ -26,44 +33,102 @@
     el.title = count ? "Bank refreshes waiting for a connection" : "No offline bank refreshes queued";
   }
 
-  function queueBankSync(accountId) {
-    if (!accountId) return;
-    const q = readQueue();
-    if (!q.some(x => x.type === "bank-sync" && x.accountId === accountId)) {
-      q.push({ id: crypto.randomUUID?.() || String(Date.now()), type: "bank-sync", accountId, createdAt: Date.now() });
-      writeQueue(q);
+  async function loadQueue() {
+    if (durableQueueReady) return queueCache || [];
+    if (typeof storage !== "undefined" && typeof storage.listOutbox === "function") {
+      try {
+        // Import the old localStorage queue once. The adapter removes it only
+        // after every valid job has committed to IndexedDB.
+        await storage.migrateLegacyOutbox(QUEUE_KEY);
+        queueCache = (await storage.listOutbox()).filter(job => job.type === "bank-sync");
+        durableQueueReady = true;
+        updateQueueBadge(queueCache.length);
+        return queueCache;
+      } catch (error) {
+        console.warn("Durable offline queue unavailable; retaining the local queue.", error);
+      }
     }
+    queueCache = readLegacyQueue();
+    return queueCache;
+  }
+
+  async function persistQueueJob(job) {
+    await loadQueue();
+    if (durableQueueReady) {
+      await storage.enqueueOutbox(job);
+      if (!queueCache.some(item => item.id === job.id)) queueCache.push(job);
+      queueCache.sort((a, b) => a.createdAt - b.createdAt);
+      updateQueueBadge(queueCache.length);
+      return;
+    }
+    const q = readLegacyQueue();
+    if (!q.some(item => item.id === job.id)) q.push(job);
+    writeLegacyQueue(q);
+  }
+
+  async function queueBankSync(accountId) {
+    if (!accountId) return;
+    await loadQueue();
+    const existing = readQueue();
+    if (existing.some(x => x.type === "bank-sync" && x.accountId === accountId)) return;
+    const job = {
+      id: crypto.randomUUID?.() || String(Date.now()) + "-" + Math.random().toString(36).slice(2),
+      type: "bank-sync",
+      accountId,
+      createdAt: Date.now()
+    };
+    try {
+      await persistQueueJob(job);
+    } catch (error) {
+      console.warn("Could not persist the bank refresh in IndexedDB; using local recovery queue.", error);
+      const q = readLegacyQueue();
+      if (!q.some(item => item.type === "bank-sync" && item.accountId === accountId)) q.push(job);
+      writeLegacyQueue(q);
+    }
+  }
+
+  async function acknowledgeQueueJob(job) {
+    if (durableQueueReady) {
+      await storage.removeOutbox(job.id);
+      queueCache = queueCache.filter(item => item.id !== job.id);
+      updateQueueBadge(queueCache.length);
+      return;
+    }
+    writeLegacyQueue(readLegacyQueue().filter(item => item.id !== job.id));
   }
 
   async function flushQueue() {
     if (!navigator.onLine) return;
-    const q = readQueue();
+    const q = await loadQueue();
     if (!q.length) { updateQueueBadge(0); return; }
-    const remaining = [];
-    for (const job of q) {
+    for (const job of q.slice()) {
       try {
         if (job.type === "bank-sync") {
           const a = state.accounts.find(x => x.id === job.accountId);
-          if (!a || a.archived || a.connection?.status !== "connected") continue;
+          if (!a || a.archived || a.connection?.status !== "connected") {
+            await acknowledgeQueueJob(job);
+            continue;
+          }
           if (a.connection.provider === "mono" && a.connection.providerAccountId) {
             await syncMonoAccount(a.connection.providerAccountId, a.name, a.id);
           } else if (a.connection.provider === "mock") {
             await syncMockBankAccount(a.id);
           }
         }
+        // Acknowledge only after the provider operation succeeds. A crash or
+        // offline interruption leaves the durable job available for retry.
+        await acknowledgeQueueJob(job);
       } catch (error) {
-        remaining.push(job);
-        console.warn("Queued OmniPocket job failed:", error);
+        console.warn("Queued OmniPocket job failed; it remains queued:", error);
       }
     }
-    writeQueue(remaining);
-    if (!remaining.length) toast("Offline bank refreshes completed.");
+    if (!readQueue().length) toast("Offline bank refreshes completed.");
     render();
   }
 
   async function requestSyncWithOfflineFallback(id, originalRequestSync) {
     if (!navigator.onLine) {
-      queueBankSync(id);
+      await queueBankSync(id);
       toast("Offline — bank refresh queued.");
       return false;
     }
@@ -71,7 +136,7 @@
       await originalRequestSync(id);
       return true;
     } catch (error) {
-      if (!navigator.onLine) queueBankSync(id);
+      if (!navigator.onLine) await queueBankSync(id);
       throw error;
     }
   }

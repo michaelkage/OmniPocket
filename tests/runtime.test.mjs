@@ -526,29 +526,66 @@ const tx = (o) => ({
   };
   const fakeIndexedDB = {
     open(dbName) {
-      if (!databases.has(dbName)) databases.set(dbName, new Map());
-      const rows = databases.get(dbName);
-      const store = {
-        get: key => makeRequest(rows.has(key) ? rows.get(key) : undefined),
-        put: (value, key) => { rows.set(key, value); return makeRequest(key); },
-        delete: key => { rows.delete(key); return makeRequest(undefined); },
+      if (!databases.has(dbName)) databases.set(dbName, { stores: new Map(), names: new Set(), keyPaths: new Map() });
+      const database = databases.get(dbName);
+      const makeStore = (name, options = {}) => {
+        if (!database.stores.has(name)) database.stores.set(name, new Map());
+        const rows = database.stores.get(name);
+        const store = {
+          keyPath: options.keyPath || database.keyPaths.get(name) || null,
+          indexNames: { contains: () => false },
+          createIndex: () => ({}),
+          get: key => makeRequest(rows.has(key) ? rows.get(key) : undefined),
+          getAll: () => makeRequest([...rows.values()]),
+          openCursor: () => {
+            const request = { result: null, onsuccess: null, onerror: null };
+            const values = [...rows.values()];
+            let index = 0;
+            const advance = () => {
+              const value = values[index];
+              request.result = value === undefined ? null : {
+                value,
+                continue: () => { index++; advance(); }
+              };
+              request.onsuccess && request.onsuccess();
+            };
+            setTimeout(advance, 0);
+            return request;
+          },
+          put: (value, key) => {
+            const resolvedKey = key ?? (store.keyPath ? value?.[store.keyPath] : undefined);
+            rows.set(resolvedKey, value);
+            return makeRequest(resolvedKey);
+          },
+          delete: key => { rows.delete(key); return makeRequest(undefined); },
+          clear: () => { rows.clear(); return makeRequest(undefined); },
+        };
+        return store;
       };
       const db = {
-        objectStoreNames: { contains: () => true },
-        createObjectStore: () => {},
-        transaction: () => {
+        objectStoreNames: { contains: name => database.names.has(name) },
+        createObjectStore: (name, options) => {
+          database.names.add(name);
+          database.keyPaths.set(name, options?.keyPath || null);
+          return makeStore(name, options);
+        },
+        close: () => {},
+        transaction: names => {
           const tx = {
-            objectStore: () => store,
+            objectStore: name => makeStore(name, { keyPath: database.keyPaths.get(name) }),
             error: null,
             oncomplete: null, onerror: null, onabort: null,
+            abort() { this.onabort && this.onabort(); },
           };
-          // IndexedDB completes only after request callbacks; defer the fake transaction completion accordingly.
           setTimeout(() => setTimeout(() => tx.oncomplete && tx.oncomplete(), 0), 0);
           return tx;
         },
       };
-      const request = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null };
-      setTimeout(() => request.onsuccess && request.onsuccess(), 0);
+      const request = { result: db, onsuccess: null, onerror: null, onupgradeneeded: null, transaction: null };
+      setTimeout(() => {
+        if (database.names.size === 0 && request.onupgradeneeded) request.onupgradeneeded({ target: { transaction: null } });
+        request.onsuccess && request.onsuccess();
+      }, 0);
       return request;
     },
   };
@@ -578,6 +615,71 @@ const tx = (o) => ({
   const loaded = await store.load();
   assert.equal(loaded.schemaVersion, 8);
   assert.deepEqual(loaded.accounts, [{ id: "a" }]);
+
+  // Two tabs that loaded the same version cannot overwrite one another.
+  const tabA = new Storage({ dbName: "test", storeName: "state", legacyKey: "omnipocket.main" });
+  const tabB = new Storage({ dbName: "test", storeName: "state", legacyKey: "omnipocket.main" });
+  const [tabAState, tabBState] = await Promise.all([
+    tabA.load().then(value => structuredClone(value)),
+    tabB.load().then(value => structuredClone(value)),
+  ]);
+  tabAState.accounts[0].name = "Saved by tab A";
+  tabBState.accounts[0].name = "Stale write from tab B";
+  await tabA.save(tabAState);
+  await assert.rejects(
+    tabB.save(tabBState),
+    error => error?.code === "OMNI_CONFLICT",
+    "a stale tab must receive OMNI_CONFLICT instead of overwriting a newer ledger"
+  );
+  assert.equal((await store.load()).accounts[0].name, "Saved by tab A",
+    "the winning tab's committed data must remain authoritative");
+
+  // IndexedDB can calculate balances without materializing the transaction array.
+  await store.save({
+    schemaVersion: 8,
+    settings: { baseCurrency: "NGN", fx: { rates: { NGN: { USD: 1 / 1500 }, USD: { NGN: 1500 } } } },
+    accounts: [
+      { id: "cash", currency: "NGN", openingBalance: 1000, archived: false },
+      { id: "dollar", currency: "USD", openingBalance: 10, archived: false },
+      { id: "archived", currency: "NGN", openingBalance: 9000, archived: true },
+    ],
+    transactions: [
+      { id: "income", type: "income", amount: 100, sourceAccountId: "cash", currency: "NGN", status: "recorded" },
+      { id: "expense", type: "expense", amount: 50, sourceAccountId: "cash", currency: "NGN", status: "recorded" },
+      { id: "transfer", type: "transfer", amount: 1500, sourceAccountId: "cash", destinationAccountId: "dollar", currency: "NGN", status: "recorded" },
+      { id: "adjustment", type: "adjustment", amount: 20, sourceAccountId: "cash", currency: "NGN", adjustmentSign: -1, status: "recorded" },
+      { id: "pending", type: "expense", amount: 900, sourceAccountId: "cash", currency: "NGN", bankStatus: "pending", status: "recorded" },
+      { id: "review", type: "income", amount: 700, sourceAccountId: "cash", currency: "NGN", status: "needs_review" },
+    ],
+  });
+  const balanceSummary = await store.getAccountBalanceSummary([
+    { id: "cash", currency: "NGN", openingBalance: 1000 },
+    { id: "dollar", currency: "USD", openingBalance: 10 },
+    { id: "archived", currency: "NGN", openingBalance: 9000 },
+  ], { baseCurrency: "NGN", fx: { rates: { NGN: { USD: 1 / 1500 }, USD: { NGN: 1500 } } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(balanceSummary.accounts)), [
+    { id: "cash", openingBalance: 1000, balance: -470, currency: "NGN" },
+    { id: "dollar", openingBalance: 10, balance: 11, currency: "USD" },
+    { id: "archived", openingBalance: 9000, balance: 9000, currency: "NGN" },
+  ], "balance projection must apply effective activity, FX transfers and signed adjustments while excluding pending/review rows");
+  assert.equal(balanceSummary.effectiveTransactionCount, 4);
+
+  // The durable outbox is idempotent by job ID and acknowledges only explicit removals.
+  await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 10 });
+  await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 11 });
+  assert.deepEqual(JSON.parse(JSON.stringify(await store.listOutbox())), [
+    { id: "job-1", type: "bank-sync", accountId: "a", createdAt: 11 }
+  ], "retrying enqueue with the same ID must not duplicate the job");
+  await store.removeOutbox("job-1");
+  assert.deepEqual(JSON.parse(JSON.stringify(await store.listOutbox())), [], "acknowledged jobs must leave the durable queue");
+
+  legacy.set("omnipocket.offline.queue.v1", JSON.stringify([
+    { id: "legacy-job", type: "bank-sync", accountId: "a", createdAt: 5 }
+  ]));
+  assert.equal(await store.migrateLegacyOutbox("omnipocket.offline.queue.v1"), 1);
+  assert.equal(legacy.has("omnipocket.offline.queue.v1"), false,
+    "legacy queue must be removed only after its IndexedDB migration commits");
+  assert.equal((await store.listOutbox())[0].id, "legacy-job");
 
   // Save must snapshot by value, not alias the caller's object.
   const mutable = { schemaVersion: 8, accounts: [] };
@@ -835,4 +937,57 @@ const tx = (o) => ({
     "conflicting user corrections should not produce an overconfident suggestion");
   assert.equal(history[0].categorySource, "user", "learning must remain read-only");
 }
+
+// Recurring expense detection requires a stable cadence and ignores non-effective rows.
+{
+  const state = makeState({
+    accounts: [{ id: "rent-account", currency: "NGN", openingBalance: 0, archived: false }],
+    transactions: [
+      tx({ id: "rent-1", type: "expense", amount: 120000, category: "Rent", sourceAccountId: "rent-account", date: "2026-08-01", bankStatus: "posted" }),
+      tx({ id: "rent-2", type: "expense", amount: 121000, category: "Rent", sourceAccountId: "rent-account", date: "2026-09-01", bankStatus: "posted" }),
+      tx({ id: "rent-3", type: "expense", amount: 119000, category: "Rent", sourceAccountId: "rent-account", date: "2026-10-01", bankStatus: "posted" }),
+      tx({ id: "rent-pending", type: "expense", amount: 120000, category: "Rent", sourceAccountId: "rent-account", date: "2026-11-01", bankStatus: "pending" }),
+      tx({ id: "one-off", type: "expense", amount: 300000, category: "Travel", sourceAccountId: "rent-account", date: "2026-10-12", bankStatus: "posted" }),
+    ],
+  });
+  const before = JSON.stringify(state);
+  const patterns = E.recurringExpenses(state, new Date("2026-12-24T12:00:00"), 180);
+  const rent = patterns.find(item => item.label === "rent");
+  assert.ok(rent, "three stable monthly rent payments should be detected");
+  assert.equal(rent.cadence, "Monthly");
+  assert.equal(rent.occurrences, 3, "pending payments must not count as recurring occurrences");
+  assert.equal(rent.averageAmount, 120000);
+  assert.equal(rent.nextDate, "2026-11-01");
+  assert.equal(patterns.some(item => item.label === "travel"), false, "one-off expenses must not be classified as recurring");
+  assert.equal(JSON.stringify(state), before, "recurring detection must be read-only");
+}
+
+// Daily snapshots are idempotent per date/currency, bounded, and historical charts
+// revalue saved account balances using current FX without mutating source snapshots.
+{
+  const state = makeState({
+    settings: { baseCurrency: "NGN", fx: { rates: { NGN: { NGN: 1, USD: 1 / 1500 }, USD: { NGN: 1500, USD: 1 } } } },
+    accounts: [
+      { id: "cash-ngn", currency: "NGN", openingBalance: 100000, balance: 100000, archived: false },
+      { id: "cash-usd", currency: "USD", openingBalance: 100, balance: 100, archived: false },
+      { id: "old", currency: "NGN", openingBalance: 999999, balance: 999999, archived: true },
+    ],
+    transactions: [],
+  });
+  const day = new Date("2026-12-20T12:00:00");
+  const first = E.recordDailySnapshot(state, day);
+  assert.equal(first.value, 250000);
+  assert.equal(first.balances.length, 2, "archived accounts must not appear in historical net worth");
+  const snapshotCount = state.snapshots.length;
+  const repeated = E.recordDailySnapshot(state, day);
+  assert.equal(state.snapshots.length, snapshotCount, "recording the same day twice must replace rather than duplicate");
+  assert.equal(repeated.date, first.date);
+  state.settings.fx.rates.USD.NGN = 1600;
+  const before = JSON.stringify(state.snapshots);
+  const history = E.historicalNetWorth(state, 90);
+  assert.equal(history.at(-1).value, 260000, "historical values should revalue stored currency balances using current FX");
+  assert.equal(history.at(-1).recordedValue, 250000, "the original recorded value should remain available");
+  assert.equal(JSON.stringify(state.snapshots), before, "historical chart calculation must not mutate stored snapshots");
+}
+
 console.log("OmniPocket runtime behaviour tests passed");
