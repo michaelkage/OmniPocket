@@ -26,7 +26,11 @@ object StatementCsvParser {
         val dateCol = column("date", "transaction date", "value date", "posted date")
             ?: throw IllegalArgumentException("Could not find a date column.")
         val amountCol = column("amount", "transaction amount", "value")
-            ?: throw IllegalArgumentException("Could not find an amount column.")
+        val debitCol = column("debit amount", "debit", "withdrawal", "withdrawals")
+        val creditCol = column("credit amount", "credit", "deposit", "deposits")
+        require(amountCol != null || debitCol != null || creditCol != null) {
+            "Could not find an amount, debit or credit column."
+        }
         val descriptionCol = column("description", "narration", "details", "memo", "transaction details")
         val currencyCol = column("currency", "ccy")
         val typeCol = column("type", "transaction type", "debit/credit")
@@ -36,13 +40,24 @@ object StatementCsvParser {
             fun cell(index: Int?): String? = index?.let { cells.getOrNull(it)?.trim() }?.takeIf { it.isNotBlank() }
             val rawDate = cell(dateCol) ?: return@mapNotNull null
             val date = normalizeDate(rawDate) ?: return@mapNotNull null
-            val rawAmount = cell(amountCol)?.replace(",", "")?.replace(Regex("[^0-9.()\\-]"), "")
-                ?: return@mapNotNull null
-            val amount = rawAmount.removePrefix("(").removeSuffix(")").toDoubleOrNull()
-                ?.let { if (rawAmount.startsWith("(")) -kotlin.math.abs(it) else it }
-                ?: return@mapNotNull null
+            fun parsedAmount(index: Int?): Double? {
+                val raw = cell(index)?.replace(",", "")?.replace(Regex("[^0-9.()\\-]"), "") ?: return null
+                return raw.removePrefix("(").removeSuffix(")").toDoubleOrNull()
+                    ?.let { if (raw.startsWith("(")) -kotlin.math.abs(it) else it }
+            }
+            val debit = parsedAmount(debitCol)
+            val credit = parsedAmount(creditCol)
+            if (debit != null && credit != null && debit > 0.0 && credit > 0.0) return@mapNotNull null
+            val separateDebitCredit = when {
+                debit != null && debit > 0.0 -> -kotlin.math.abs(debit)
+                credit != null && credit > 0.0 -> kotlin.math.abs(credit)
+                else -> null
+            }
+            val amount = separateDebitCredit ?: parsedAmount(amountCol) ?: return@mapNotNull null
             val explicitType = cell(typeCol)?.lowercase()
             val type = when {
+                separateDebitCredit != null && debit != null && debit > 0.0 -> "expense"
+                separateDebitCredit != null -> "income"
                 explicitType?.contains("credit") == true || explicitType?.contains("income") == true -> "income"
                 explicitType?.contains("debit") == true || explicitType?.contains("expense") == true -> "expense"
                 amount < 0 -> "expense"
