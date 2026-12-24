@@ -314,7 +314,15 @@ private fun ActivityContent(
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtered) { transaction -> TransactionRow(transaction, expanded = true, onClick = { editingTransaction = transaction }) }
+            items(filtered) { transaction ->
+                TransactionRow(
+                    transaction,
+                    expanded = true,
+                    onClick = if (transaction.type == "income" || transaction.type == "expense") {
+                        { editingTransaction = transaction }
+                    } else null
+                )
+            }
         }
     }
     if (showAddDialog) {
