@@ -46,6 +46,16 @@ data class GoalProgressPreview(
     val percentage: Double
 )
 
+data class BudgetProgressPreview(
+    val id: String,
+    val category: String,
+    val month: String,
+    val currency: String,
+    val limit: Double,
+    val spent: Double,
+    val percentage: Double
+)
+
 data class OmniPocketBackupPreview(
     val version: Int,
     val exportedAt: String?,
@@ -58,6 +68,7 @@ data class OmniPocketBackupPreview(
     val unvaluedCurrencies: List<String>,
     val accountBalances: List<AccountBalancePreview>,
     val goalProgress: List<GoalProgressPreview>,
+    val budgets: List<BudgetProgressPreview>,
     val transactions: List<TransactionPreview>,
     val incomeTotal: Double,
     val expenseTotal: Double
@@ -178,6 +189,26 @@ object OmniPocketBackupParser {
             )
         }
 
+        val budgetRows = data["budgets"] as? JsonArray ?: JsonArray(emptyList())
+        val budgetProgress = budgetRows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val id = row["id"].stringValue() ?: return@mapNotNull null
+            val category = row["category"].stringValue()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val month = row["month"].stringValue()?.takeIf { it.matches(Regex("\\d{4}-\\d{2}")) } ?: return@mapNotNull null
+            val currency = row["currency"].stringValue() ?: baseCurrency
+            val limit = row["amount"].doubleValue()?.takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+            val spent = transactions.asSequence()
+                .filter { tx ->
+                    tx.type == "expense" &&
+                        tx.date.startsWith(month) &&
+                        tx.currency.equals(currency, ignoreCase = true) &&
+                        tx.category.equals(category, ignoreCase = true) &&
+                        FinancialEngine.isFinanciallyEffective(tx)
+                }
+                .sumOf { kotlin.math.abs(it.amount) }
+            BudgetProgressPreview(id, category, month, currency, limit, spent, (spent / limit * 100.0).coerceAtLeast(0.0))
+        }
+
         return OmniPocketBackupPreview(
             version = root["version"].intValue() ?: 1,
             exportedAt = root["exportedAt"].stringValue(),
@@ -190,6 +221,7 @@ object OmniPocketBackupParser {
             unvaluedCurrencies = unvaluedCurrencies,
             accountBalances = accountBalances,
             goalProgress = goalProgress,
+            budgets = budgetProgress,
             transactions = transactionPreviews,
             incomeTotal = incomeTotal,
             expenseTotal = expenseTotal
