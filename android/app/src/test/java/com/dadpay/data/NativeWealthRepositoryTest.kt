@@ -76,6 +76,37 @@ class NativeWealthRepositoryTest {
         }
     }
 
+    @Test
+    fun editsTransactionWithoutDroppingUnrelatedMetadata() {
+        val created = repository.appendTransaction(fixture, "cash", "expense", 1200.0, "2026-12-24", "Food", "Lunch")
+        val data = kotlinx.serialization.json.Json.parseToJsonElement(created).jsonObject.getValue("data").jsonObject
+        val id = data.getValue("transactions").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content
+        val edited = NativeWealthJsonMutations.updateTransaction(
+            created, id, "cash", "income", 2500.0, "2026-12-23", "Salary", "Correction"
+        )
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(edited).jsonObject
+        val row = root.getValue("data").jsonObject.getValue("transactions").jsonArray.single().jsonObject
+        assertEquals("income", row.getValue("type").jsonPrimitive.content)
+        assertEquals("2500.0", row.getValue("amount").jsonPrimitive.content)
+        assertEquals("Correction", row.getValue("note").jsonPrimitive.content)
+        assertEquals("keep-me", root.getValue("data").jsonObject.getValue("settings").jsonObject.getValue("marker").jsonPrimitive.content)
+    }
+
+    @Test
+    fun deletesOnlyTheSelectedTransaction() {
+        val first = repository.appendTransaction(fixture, "cash", "expense", 1200.0, "2026-12-24", "Food", "Lunch")
+        val firstId = kotlinx.serialization.json.Json.parseToJsonElement(first).jsonObject.getValue("data").jsonObject
+            .getValue("transactions").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content
+        val second = repository.appendTransaction(first, "cash", "income", 5000.0, "2026-12-24", "Work", "Pay")
+        val secondId = kotlinx.serialization.json.Json.parseToJsonElement(second).jsonObject.getValue("data").jsonObject
+            .getValue("transactions").jsonArray.last().jsonObject.getValue("id").jsonPrimitive.content
+        val deleted = NativeWealthJsonMutations.deleteTransaction(second, firstId)
+        val rows = kotlinx.serialization.json.Json.parseToJsonElement(deleted).jsonObject.getValue("data").jsonObject
+            .getValue("transactions").jsonArray
+        assertEquals(1, rows.size)
+        assertEquals(secondId, rows.single().jsonObject.getValue("id").jsonPrimitive.content)
+    }
+
     private val fixture = """{
         "format":"omnipocket-backup","version":2,
         "data":{
