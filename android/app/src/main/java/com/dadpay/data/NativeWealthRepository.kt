@@ -23,11 +23,13 @@ import kotlinx.serialization.json.contentOrNull
 class NativeWealthRepository(context: Context) {
     private val backupFile = File(context.applicationContext.filesDir, "omnipocket-wealth-backup.json")
 
+    @Synchronized
     fun readBackup(): String? {
         if (!backupFile.exists()) return null
         return backupFile.readText(Charsets.UTF_8)
     }
 
+    @Synchronized
     fun saveBackup(rawJson: String) {
         require(rawJson.isNotBlank()) { "Backup content is empty." }
         val temporary = File(backupFile.parentFile, backupFile.name + ".tmp")
@@ -45,9 +47,30 @@ class NativeWealthRepository(context: Context) {
     fun appendTransaction(rawJson: String, accountId: String, type: String, amount: Double, date: String, category: String, note: String) =
         NativeWealthJsonMutations.appendTransaction(rawJson, accountId, type, amount, date, category, note)
 
+    @Synchronized
+    fun addTransactionToStoredBackup(accountId: String, type: String, amount: Double, date: String, category: String, note: String): String {
+        val updated = NativeWealthJsonMutations.appendTransaction(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            accountId, type, amount, date, category, note
+        )
+        saveBackup(updated)
+        return updated
+    }
+
     fun appendGoal(rawJson: String, name: String, target: Double, currency: String, accountIds: List<String>) =
         NativeWealthJsonMutations.appendGoal(rawJson, name, target, currency, accountIds)
 
+    @Synchronized
+    fun addGoalToStoredBackup(name: String, target: Double, currency: String, accountIds: List<String>): String {
+        val updated = NativeWealthJsonMutations.appendGoal(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            name, target, currency, accountIds
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
     fun clearBackup() {
         if (backupFile.exists() && !backupFile.delete()) error("Could not delete the local backup.")
     }
