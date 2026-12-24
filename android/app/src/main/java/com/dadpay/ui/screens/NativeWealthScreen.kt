@@ -403,7 +403,7 @@ private fun ImportContent(
         item {
             ImportCard(
                 title = "Bank statement",
-                body = "Select a CSV statement to preview detected rows. Column mapping, duplicate checks and confirmed posting are still being built.",
+                body = "Preview CSV rows, map them to an active account, check currency, skip exact duplicates and confirm before posting.",
                 action = "Choose CSV statement",
                 onClick = onImportStatement
             )
