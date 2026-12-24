@@ -68,9 +68,8 @@ object OmniPocketBackupParser {
             FinanceAccount(
                 id = row["id"].stringValue() ?: "account-$index",
                 name = row["name"].stringValue() ?: "Unnamed account",
-                currency = row["currency"].stringValue() ?: baseCurrency,
-                openingBalance = row["openingBalance"].doubleValue()
-                    ?: row["balance"].doubleValue() ?: 0.0,
+                currency = row["currency"].stringValue()?.takeIf { it.isNotBlank() } ?: baseCurrency,
+                openingBalance = row["openingBalance"].doubleValue() ?: 0.0,
                 archived = row["archived"].booleanValue() ?: false
             )
         }
