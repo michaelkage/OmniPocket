@@ -103,8 +103,8 @@ fun NativeWealthScreen(
             WealthTab.values().forEach { tab ->
                 val active = selectedTab == tab
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                        .background(if (active) DadPayCharcoal else Color.Transparent)
+                    Modifier.weight(1f).clip(RoundedCornerShape(4.dp))
+                        .background(if (active) DadPayEmerald else Color.Transparent)
                         .clickable { selectedTab = tab }.padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -164,7 +164,7 @@ private fun OverviewContent(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8)),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -182,7 +182,7 @@ private fun OverviewContent(
 private fun BalanceHero(preview: OmniPocketBackupPreview) {
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(6.dp),
         colors = CardDefaults.cardColors(containerColor = DadPayCharcoal)
     ) {
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -209,7 +209,7 @@ private fun BalanceHero(preview: OmniPocketBackupPreview) {
 private fun EmptyWealthCard(onImportBackup: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(6.dp),
         colors = CardDefaults.cardColors(containerColor = DadPayCharcoal)
     ) {
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -223,7 +223,7 @@ private fun EmptyWealthCard(onImportBackup: () -> Unit) {
 
 @Composable
 private fun MetricCard(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier, shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, color = DadPayMuted)
             Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -354,7 +354,7 @@ private fun ImportContent(
                 SectionHeading("Statement review", stagedRows.size.toString() + " STAGED")
             }
             item {
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Nothing has been added to your ledger.", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text("Check the detected rows below. Account mapping, duplicate checks and confirmation are still required before import.", color = DadPayMuted, fontSize = 12.sp)
@@ -375,7 +375,7 @@ private fun ImportContent(
             }
         }
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8))) {
+            Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8))) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Sync status", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
                     Text("Local-first mode", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -389,7 +389,7 @@ private fun ImportContent(
 
 @Composable
 private fun ImportCard(title: String, body: String, action: String, onClick: () -> Unit) {
-    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
             Text(body, fontSize = 13.sp, color = DadPayMuted)
@@ -410,10 +410,10 @@ private fun EmptySection(title: String, body: String, onImportBackup: () -> Unit
 @Composable
 private fun AccountRow(account: AccountBalancePreview, expanded: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(15.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).padding(15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE8EEE8)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFE8EEE8)), contentAlignment = Alignment.Center) {
             Text("▤", fontSize = 19.sp, color = DadPayEmerald)
         }
         Spacer(Modifier.width(12.dp))
@@ -430,7 +430,7 @@ private fun TransactionRow(transaction: TransactionPreview, expanded: Boolean = 
     val positive = transaction.type == "income"
     val amountColor = if (positive) DadPayEmerald else DadPayCharcoal
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(if (positive) Color(0xFFE5F2E9) else Color(0xFFF5ECE7)), contentAlignment = Alignment.Center) {
@@ -448,7 +448,7 @@ private fun TransactionRow(transaction: TransactionPreview, expanded: Boolean = 
 
 @Composable
 private fun GoalRow(goal: GoalProgressPreview, expanded: Boolean = false) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(goal.name, fontWeight = FontWeight.Bold, color = DadPayCharcoal, modifier = Modifier.weight(1f))
