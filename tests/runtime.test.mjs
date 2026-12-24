@@ -604,11 +604,11 @@ const tx = (o) => ({
   // The durable outbox is idempotent by job ID and acknowledges only explicit removals.
   await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 10 });
   await store.enqueueOutbox({ id: "job-1", type: "bank-sync", accountId: "a", createdAt: 11 });
-  assert.deepEqual(await store.listOutbox(), [
+  assert.deepEqual(JSON.parse(JSON.stringify(await store.listOutbox())), [
     { id: "job-1", type: "bank-sync", accountId: "a", createdAt: 11 }
   ], "retrying enqueue with the same ID must not duplicate the job");
   await store.removeOutbox("job-1");
-  assert.deepEqual(await store.listOutbox(), [], "acknowledged jobs must leave the durable queue");
+  assert.deepEqual(JSON.parse(JSON.stringify(await store.listOutbox())), [], "acknowledged jobs must leave the durable queue");
 
   legacy.set("omnipocket.offline.queue.v1", JSON.stringify([
     { id: "legacy-job", type: "bank-sync", accountId: "a", createdAt: 5 }
