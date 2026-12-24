@@ -55,6 +55,7 @@ import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
 import com.dadpay.data.NativeBudgetDraft
+import com.dadpay.data.NativeRecurringDraft
 import com.dadpay.data.GoalProgressPreview
 import com.dadpay.ui.theme.DadPayCharcoal
 import com.dadpay.ui.theme.DadPayEmerald
@@ -69,6 +70,7 @@ private enum class WealthTab(val label: String, val icon: Int) {
     ACCOUNTS("Accounts", com.dadpay.R.drawable.ic_wallet),
     ACTIVITY("Activity", com.dadpay.R.drawable.ic_activity),
     GOALS("Goals", com.dadpay.R.drawable.ic_goal),
+    CALENDAR("Calendar", com.dadpay.R.drawable.ic_activity),
     IMPORT("Import & sync", com.dadpay.R.drawable.ic_import)
 }
 
@@ -87,6 +89,8 @@ fun NativeWealthScreen(
     onDeleteTransaction: (String) -> Unit,
     onAddGoal: (NativeGoalDraft) -> Unit,
     onAddBudget: (NativeBudgetDraft) -> Unit,
+    onAddRecurring: (NativeRecurringDraft) -> Unit,
+    onPostRecurring: (String, String) -> Unit,
     onBanking: () -> Unit,
     onSetup: () -> Unit
 ) {
@@ -101,6 +105,7 @@ fun NativeWealthScreen(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("OMNIPOCKET", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = DadPayEmerald)
                 Text("Your wealth, clearly.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text((preview?.baseCurrency ?: "NGN") + "  ·  ₦  $  £  €", fontSize = 10.sp, letterSpacing = 1.sp, color = DadPayMuted)
             }
             TextButton(onClick = onSetup) { Text("Settings", color = DadPayCharcoal) }
         }
@@ -132,6 +137,7 @@ fun NativeWealthScreen(
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup, onAddAccount, onToggleAccountArchive)
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction, onEditTransaction, onDeleteTransaction)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
+            WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
