@@ -35,7 +35,7 @@
 
   async function loadQueue() {
     if (durableQueueReady) return queueCache || [];
-    if (window.storage && typeof storage.listOutbox === "function") {
+    if (typeof storage !== "undefined" && typeof storage.listOutbox === "function") {
       try {
         // Import the old localStorage queue once. The adapter removes it only
         // after every valid job has committed to IndexedDB.
