@@ -159,6 +159,22 @@ class NativeWealthRepository(context: Context) {
         OmniPocketRoomImporter(OmniPocketDatabase.getInstance(appContext)).replaceFromBackup(rawJson)
     }
 
+    /** Saves an imported backup only if its normalized Room mirror can be replaced too. */
+    suspend fun saveBackupAndSync(rawJson: String) {
+        val previous = readBackup()
+        saveBackup(rawJson)
+        try {
+            syncBackupToRoom(rawJson)
+        } catch (syncFailure: Throwable) {
+            try {
+                if (previous == null) clearBackup() else saveBackup(previous)
+            } catch (rollbackFailure: Throwable) {
+                syncFailure.addSuppressed(rollbackFailure)
+            }
+            throw syncFailure
+        }
+    }
+
     @Synchronized
     fun clearBackup() {
         if (backupFile.exists() && !backupFile.delete()) error("Could not delete the local backup.")

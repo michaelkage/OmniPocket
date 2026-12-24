@@ -102,8 +102,7 @@ private fun OmniPocketApp() {
                     }
                     withContext(Dispatchers.IO) {
                         OmniPocketBackupParser.parse(raw)
-                        wealthRepository.saveBackup(raw)
-                        wealthRepository.syncBackupToRoom(raw)
+                        wealthRepository.saveBackupAndSync(raw)
                     }
                     raw
                 }
@@ -248,7 +247,9 @@ private fun OmniPocketApp() {
                                 }
                             }
                             result.onSuccess { summary ->
-                                backupRaw = withContext(Dispatchers.IO) { wealthRepository.readBackup() }
+                                val updatedBackup = withContext(Dispatchers.IO) { wealthRepository.readBackup() }
+                                updatedBackup?.let { syncRoomBestEffort(it) }
+                                backupRaw = updatedBackup
                                 stagedStatementRows = emptyList()
                                 Toast.makeText(
                                     context,
