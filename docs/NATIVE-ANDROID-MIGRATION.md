@@ -34,18 +34,20 @@ The root web app, JavaScript domain engine, IndexedDB persistence, Supabase prov
 - [x] Establish Android Gradle application module and Compose baseline.
 - [x] Import DadPay USSD, SIM routing, local beneficiary, diagnostics and UI foundations with its unit tests.
 - [x] Add a native wealth workspace with Overview, Accounts, Activity, Goals and Import & Sync destinations; persist the original backup JSON in app-private storage and restore the calculated snapshot on launch.
-- [x] Add native CSV statement detection and an in-app staged-row review surface; rows are not posted to the ledger.
+- [x] Add native CSV statement detection, destination-account mapping, explicit confirmation, duplicate suppression and local posting.
 - [x] Add local income/spending entry and savings-goal creation against the app-private JSON working copy.
 - [x] Port the first Kotlin ledger parity slice: effective transaction filtering, historical account balances, transfers, FX conversion, net worth and goal progress.
 - [x] Build the initial OmniPocket native shell and navigation across Overview, Accounts, Activity, Goals and Import & Sync, with DadPay banking tools available as a separate area.
 - [ ] Turn the locally preserved backup snapshot into a verified, transactional Room-ledger import after schema parity, validation and rollback are ready.
-- [ ] Add transaction edit/delete, account management and goal edit/delete flows; expand write-operation parity tests.
-- [ ] Complete statement import with column mapping, duplicate detection, account mapping and explicit confirmation.
+- [x] Add native account creation and archive/restore controls.
+- [ ] Add transaction edit/delete and goal edit/delete flows; expand write-operation parity tests.
+- [x] Complete the first statement-import slice with CSV header detection, account mapping, currency validation, duplicate suppression and explicit local confirmation; richer bank-specific column mapping remains outstanding.
 - [x] Start the Kotlin financial-domain parity layer for account balances, effective transactions, transfers, FX conversion, net worth and goal progress, with unit tests.
 - [ ] Complete parity for remaining domain functions and run shared fixture comparisons against the JavaScript engine.
 - [ ] Add explicit, tested data migration and backup/restore between web and Android.
 - [ ] Connect native sync to the existing Supabase provider boundary with authenticated sessions, conflict handling, idempotency and offline retry; the current native build explicitly remains local-only.
-- [ ] Add Android CI, debug APK artifacts, release signing through secrets and physical-device SIM/USSD validation.
+- [x] Add Android CI for unit tests and debug APK assembly with an artifact upload.
+- [ ] Complete release signing through secrets and physical-device SIM/USSD validation.
 - [ ] Keep the web/PWA release and test workflows green throughout.
 
 ## Safety and verification notes
