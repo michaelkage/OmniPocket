@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -26,6 +27,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dadpay.data.PreferencesRepository
+import com.dadpay.data.OmniPocketBackupParser
+import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -36,9 +39,12 @@ import com.dadpay.ui.screens.BeneficiaryScreen
 import com.dadpay.ui.screens.HomeScreen
 import com.dadpay.ui.screens.NewRecipientScreen
 import com.dadpay.ui.screens.SetupScreen
+import com.dadpay.ui.screens.WealthBackupPreviewScreen
 import com.dadpay.ui.theme.DadPayOffWhite
 import com.dadpay.ui.theme.DadPayTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +61,26 @@ private fun DadPayApp() {
     val navController = rememberNavController()
     val repository = remember { PreferencesRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Could not read the selected backup file.")
+                    }
+                    OmniPocketBackupParser.parse(raw)
+                }
+                result.onSuccess { preview ->
+                    backupPreview = preview
+                    navController.navigate("wealth-backup")
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Could not read this backup.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     val beneficiaries by repository.beneficiaries.collectAsState(initial = emptyList())
     val preferredSimId by repository.preferredSimId.collectAsState(initial = null)
@@ -99,7 +125,7 @@ private fun DadPayApp() {
                 Toast.makeText(context, "No phone calling app is available.", Toast.LENGTH_LONG).show()
             }
             SimRouter.DialResult.Failed -> {
-                Toast.makeText(context, "DadPay could not start this USSD call.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "OmniPocket could not start this USSD call.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -116,6 +142,7 @@ private fun DadPayApp() {
             HomeScreen(
                 onSetup = { navController.navigate("setup") },
                 onSendMoney = { navController.navigate("beneficiaries") },
+                onImportWealthBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
                 onTopUpKuda = {
                     navController.navigate(amountRoute(TransactionMode.KUDA_TOPUP))
                 },
@@ -220,6 +247,12 @@ private fun DadPayApp() {
                     }
                 }
             )
+        }
+
+        composable("wealth-backup") {
+            backupPreview?.let { preview ->
+                WealthBackupPreviewScreen(preview = preview, onBack = { navController.popBackStack() })
+            }
         }
 
         composable("setup") {
