@@ -1,5 +1,9 @@
 package com.dadpay.data
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+
 data class StatementRow(
     val date: String,
     val description: String,
@@ -30,7 +34,8 @@ object StatementCsvParser {
         return lines.drop(1).mapNotNull { line ->
             val cells = splitCsvLine(line)
             fun cell(index: Int?): String? = index?.let { cells.getOrNull(it)?.trim() }?.takeIf { it.isNotBlank() }
-            val date = cell(dateCol) ?: return@mapNotNull null
+            val rawDate = cell(dateCol) ?: return@mapNotNull null
+            val date = normalizeDate(rawDate) ?: return@mapNotNull null
             val rawAmount = cell(amountCol)?.replace(",", "")?.replace(Regex("[^0-9.()\\-]"), "")
                 ?: return@mapNotNull null
             val amount = rawAmount.removePrefix("(").removeSuffix(")").toDoubleOrNull()
@@ -52,6 +57,26 @@ object StatementCsvParser {
                 category = cell(categoryCol)
             )
         }
+    }
+
+    private fun normalizeDate(value: String): String? {
+        val formats = listOf(
+            DateTimeFormatter.ISO_LOCAL_DATE,
+            DateTimeFormatter.ofPattern("d/M/uuuu"),
+            DateTimeFormatter.ofPattern("dd/MM/uuuu"),
+            DateTimeFormatter.ofPattern("d-M-uuuu"),
+            DateTimeFormatter.ofPattern("dd-MM-uuuu"),
+            DateTimeFormatter.ofPattern("d MMM uuuu"),
+            DateTimeFormatter.ofPattern("dd MMM uuuu")
+        )
+        for (format in formats) {
+            try {
+                return LocalDate.parse(value.trim(), format).toString()
+            } catch (_: DateTimeParseException) {
+                // Try the next common bank-export date format.
+            }
+        }
+        return null
     }
 
     private fun splitCsvLine(line: String): List<String> {
