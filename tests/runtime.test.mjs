@@ -619,7 +619,10 @@ const tx = (o) => ({
   // Two tabs that loaded the same version cannot overwrite one another.
   const tabA = new Storage({ dbName: "test", storeName: "state", legacyKey: "omnipocket.main" });
   const tabB = new Storage({ dbName: "test", storeName: "state", legacyKey: "omnipocket.main" });
-  const [tabAState, tabBState] = await Promise.all([tabA.load(), tabB.load()]);
+  const [tabAState, tabBState] = await Promise.all([
+    tabA.load().then(value => structuredClone(value)),
+    tabB.load().then(value => structuredClone(value)),
+  ]);
   tabAState.accounts[0].name = "Saved by tab A";
   tabBState.accounts[0].name = "Stale write from tab B";
   await tabA.save(tabAState);
