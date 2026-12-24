@@ -39,10 +39,11 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 ## Important boundaries
 
 - A backup import currently creates an app-private working copy and renders its wealth snapshot. It is not yet a full Room database migration.
-- Statement import currently supports common CSV headers and one destination account per import. Bank-specific column mapping, richer duplicate heuristics and transaction edit/delete remain future work.
-- Native cloud sync is not connected in this slice. The UI says so plainly; no background upload occurs.
-- Native income and spending creation, transaction edit/delete, goal creation, monthly category budget creation, account creation and archive/restore are implemented against the local JSON working copy. Goal and budget editing/deletion remain outstanding.
-- Statistics and historical charts are not yet delivered; they must be calculated from actual dated ledger history and never use illustrative or fabricated series.
+- Statement import currently supports common CSV headers and one destination account per import. Bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation remain future work.
+- Native cloud sync is not connected. The UI says so plainly; no background upload occurs.
+- Native income and spending creation, transaction edit/delete, goal creation, monthly category budget creation, account creation, archive/restore, recurring schedules and recurring posting are implemented against the local JSON working copy. Goal and budget editing/deletion remain outstanding.
+- Statistics and historical charts are delivered. Cash-flow and category summaries are derived from effective dated transactions; historical net-worth charts use saved daily snapshots only. No illustrative or interpolated balances are plotted.
+- The native client still imports a backup into an app-private JSON working copy rather than migrating it into a versioned Room database. Transactional Room migration is the next major persistence milestone.
 - DadPay USSD remains a user-mediated handoff. Dialer launch is not payment confirmation.
 
 ## Next implementation gates
@@ -50,6 +51,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 1. Add a versioned Room-backed ledger and import the validated backup transactionally with rollback.
 2. Complete goal and budget edit/delete flows, then add receipt attachment and card settlement tracking.
 3. Expand CSV import with bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation.
-4. Define a sync provider contract and implement authenticated sync against the existing OmniPocket backend only after auth, conflict resolution, idempotency and encryption decisions are reviewed.
-5. Add fixtures shared with the web ledger and parity tests for all money-moving calculations.
-6. Complete TalkBack, font-scale, dark-theme and device-size testing, then validate historical snapshots against the web ledger and expand reporting filters.
+4. Migrate the app-private JSON working copy into a versioned Room database with transactional backup import, rollback and schema migration tests.
+5. Define a sync provider contract and implement authenticated sync against the existing OmniPocket backend only after auth, conflict resolution, idempotency and encryption decisions are reviewed.
+6. Add fixtures shared with the web ledger and parity tests for all money-moving calculations.
+7. Complete TalkBack, font-scale, dark-theme and device-size testing, then validate historical snapshots against the web ledger and expand reporting filters.
