@@ -71,6 +71,7 @@ private enum class WealthTab(val label: String, val icon: Int) {
     ACTIVITY("Activity", com.dadpay.R.drawable.ic_activity),
     GOALS("Goals", com.dadpay.R.drawable.ic_goal),
     CALENDAR("Calendar", com.dadpay.R.drawable.ic_activity),
+    STATISTICS("Stats", com.dadpay.R.drawable.ic_goal),
     IMPORT("Import & sync", com.dadpay.R.drawable.ic_import)
 }
 
@@ -138,6 +139,7 @@ fun NativeWealthScreen(
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction, onEditTransaction, onDeleteTransaction)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
+            WealthTab.STATISTICS -> StatisticsScreen(preview)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
