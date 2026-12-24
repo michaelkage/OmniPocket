@@ -5,6 +5,7 @@ import com.omnipocket.android.finance.FinanceGoal
 import com.omnipocket.android.finance.FinanceState
 import com.omnipocket.android.finance.FinanceTransaction
 import com.omnipocket.android.finance.FinancialEngine
+import java.time.YearMonth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -74,6 +75,23 @@ data class RecurringItemPreview(
     val active: Boolean
 )
 
+data class MonthlyCashflowPreview(
+    val month: String,
+    val income: Double,
+    val expense: Double,
+    val net: Double
+)
+
+data class CategorySpendPreview(
+    val category: String,
+    val amount: Double
+)
+
+data class HistoricalNetWorthPreview(
+    val date: String,
+    val value: Double
+)
+
 data class OmniPocketBackupPreview(
     val version: Int,
     val exportedAt: String?,
@@ -88,6 +106,9 @@ data class OmniPocketBackupPreview(
     val goalProgress: List<GoalProgressPreview>,
     val budgets: List<BudgetProgressPreview>,
     val recurringItems: List<RecurringItemPreview>,
+    val monthlyCashflow: List<MonthlyCashflowPreview>,
+    val currentMonthCategories: List<CategorySpendPreview>,
+    val historicalNetWorth: List<HistoricalNetWorthPreview>,
     val transactions: List<TransactionPreview>,
     val incomeTotal: Double,
     val expenseTotal: Double
@@ -258,6 +279,57 @@ object OmniPocketBackupParser {
             )
         }
 
+
+        // Reports use only effective, dated ledger entries with a defensible FX valuation.
+        val valuedTransactions = transactions.filter { tx ->
+            FinancialEngine.isFinanciallyEffective(tx) &&
+                tx.type in setOf("income", "expense") &&
+                (tx.currency.equals(baseCurrency, ignoreCase = true) ||
+                    (tx.fxRate != null && tx.fxRate.isFinite() && tx.fxRate > 0.0) ||
+                    hasValuationRate(tx.currency, baseCurrency, baseCurrency, rates))
+        }
+        val datedMonths = valuedTransactions.mapNotNull { tx ->
+            runCatching { YearMonth.parse(tx.date.take(7)) }.getOrNull()
+        }
+        val currentMonth = YearMonth.now()
+        val firstReportMonth = datedMonths.minOrNull()?.let { earliest ->
+            if (earliest.isBefore(currentMonth.minusMonths(11))) currentMonth.minusMonths(11) else earliest
+        }
+        val reportMonths = if (firstReportMonth == null || firstReportMonth.isAfter(currentMonth)) emptyList()
+            else generateSequence(firstReportMonth) { month ->
+                month.plusMonths(1).takeIf { !it.isAfter(currentMonth) }
+            }.toList()
+        val monthlyCashflow = reportMonths.map { month ->
+            val rows = valuedTransactions.filter { it.date.startsWith(month.toString()) }
+            val income = rows.filter { it.type == "income" }.sumOf {
+                FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate)
+            }
+            val expense = rows.filter { it.type == "expense" }.sumOf {
+                FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate)
+            }
+            MonthlyCashflowPreview(month.toString(), income, expense, income - expense)
+        }
+        val currentMonthCategories = valuedTransactions.asSequence()
+            .filter { it.type == "expense" && it.date.startsWith(currentMonth.toString()) }
+            .groupBy { it.category?.takeIf(String::isNotBlank) ?: "Uncategorised" }
+            .map { (category, rows) ->
+                CategorySpendPreview(category, rows.sumOf {
+                    FinancialEngine.convert(state, kotlin.math.abs(it.amount), it.currency, baseCurrency, it.fxRate)
+                })
+            }
+            .sortedByDescending { it.amount }
+
+        val snapshotRows = data["snapshots"] as? JsonArray ?: JsonArray(emptyList())
+        val historicalNetWorth = snapshotRows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val date = row["date"].stringValue()?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+                ?: return@mapNotNull null
+            val snapshotCurrency = row["baseCurrency"].stringValue() ?: return@mapNotNull null
+            if (!snapshotCurrency.equals(baseCurrency, ignoreCase = true)) return@mapNotNull null
+            val value = row["value"].doubleValue()?.takeIf { it.isFinite() } ?: return@mapNotNull null
+            HistoricalNetWorthPreview(date, value)
+        }.sortedBy { it.date }.takeLast(365)
+
         return OmniPocketBackupPreview(
             version = root["version"].intValue() ?: 1,
             exportedAt = root["exportedAt"].stringValue(),
@@ -272,6 +344,9 @@ object OmniPocketBackupParser {
             goalProgress = goalProgress,
             budgets = budgetProgress,
             recurringItems = recurringItems,
+            monthlyCashflow = monthlyCashflow,
+            currentMonthCategories = currentMonthCategories,
+            historicalNetWorth = historicalNetWorth,
             transactions = transactionPreviews,
             incomeTotal = incomeTotal,
             expenseTotal = expenseTotal
