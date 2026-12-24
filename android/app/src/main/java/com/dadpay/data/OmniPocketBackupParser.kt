@@ -127,8 +127,10 @@ object OmniPocketBackupParser {
             fxRates = rates
         )
         val balances = FinancialEngine.balancesAt(state)
-        val unvaluedCurrencies = (accounts.filterNot { it.archived }.map { it.currency } + transactions.map { it.currency })
-            .distinct().filterNot { hasValuationRate(it, baseCurrency, baseCurrency, rates) }.sorted()
+        val currenciesNeedingRates = accounts.filterNot { it.archived }.map { it.currency } +
+            transactions.filter { it.fxRate == null || !it.fxRate.isFinite() || it.fxRate <= 0.0 }.map { it.currency }
+        val unvaluedCurrencies = currenciesNeedingRates.distinct()
+            .filterNot { hasValuationRate(it, baseCurrency, baseCurrency, rates) }.sorted()
         val accountBalances = balances.map { row ->
             AccountBalancePreview(row.account.id, row.account.name, row.account.currency, row.balance, row.account.archived)
         }
