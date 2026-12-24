@@ -94,6 +94,7 @@ assert(app.includes("let persistenceQueue = Promise.resolve()"), "persistence mu
 assert(app.includes("persistenceQueue = persistenceQueue.catch(() => {}).then(async () =>"), "each persistence snapshot must wait for the prior write");
 assert(app.includes("return persistenceQueue;"), "flushPersistence must expose the queued write for deterministic callers");
 const storage = fs.readFileSync("storage.js", "utf8");
+const srcStorageLoad = storage.slice(storage.indexOf("async load()"), storage.indexOf("async save("));
 assert(storage.includes("if (this.dbPromise === tracked) this.dbPromise = null"), "failed IndexedDB opens must be retryable");
 assert(storage.includes("if (settled) {\n          db.close();"), "late IndexedDB opens must close their connection");
 assert(storage.includes("tx.onabort = () => reject(tx.error || new Error(\"OmniPocket clear was aborted.\"))"), "storage clear must reject on aborted transactions");
@@ -109,7 +110,7 @@ const persistenceBlock = app.slice(app.indexOf("function flushPersistence()"), a
 assert(persistenceBlock.includes("await storage.save(snapshot);\n        return;"), "healthy IndexedDB writes must return without a synchronous localStorage mirror");
 assert(persistenceBlock.includes("if (persistenceReady)"), "IndexedDB must remain the primary persistence path");
 assert(persistenceBlock.includes("localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, __omnipocketFallback: true }));"), "localStorage fallback must be marked so it can supersede stale IndexedDB state");
-assert(storage.includes("candidate.__omnipocketFallback === true"), "storage load must detect a newer recovery snapshot before reading IndexedDB");
+assert(srcStorageLoad.includes("fallback?.__omnipocketFallback"), "storage load must detect a marked recovery snapshot before reading IndexedDB");
 assert(storage.includes("this.available = false"), "storage adapter must expose IndexedDB failure state");
 assert(persistenceBlock.indexOf("await storage.save(snapshot);") < persistenceBlock.indexOf("localStorage.setItem(STORAGE_KEY"), "localStorage fallback must only run after IndexedDB is unavailable or fails");
 assert(app.includes("Could not persist OmniPocket state to local storage."), "local fallback failures must be reported independently");
