@@ -31,6 +31,15 @@ class StatementCsvParserTest {
         assertTrue(rows.all { it.currency == "NGN" })
     }
 
+    @Test
+    fun normalizesCommonNigerianStatementDates() {
+        val rows = StatementCsvParser.parse(
+            "Date,Description,Amount\\n24/12/2026,POS purchase,4500\\n5-1-2026,Salary,90000"
+        )
+        assertEquals("2026-12-24", rows[0].date)
+        assertEquals("2026-01-05", rows[1].date)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsStatementsWithoutAmountColumn() {
         StatementCsvParser.parse("Date,Description\n2026-12-01,Salary")
