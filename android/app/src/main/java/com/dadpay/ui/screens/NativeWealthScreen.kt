@@ -344,7 +344,7 @@ private fun ImportContent(
         item {
             ImportCard(
                 title = "Bank statement",
-                body = "Select a CSV statement, review detected rows and map the columns before anything enters your ledger.",
+                body = "Select a CSV statement to preview detected rows. Column mapping, duplicate checks and confirmed posting are still being built.",
                 action = "Choose CSV statement",
                 onClick = onImportStatement
             )
