@@ -50,6 +50,14 @@ fun WealthBackupPreviewScreen(
                 }
             }
         }
+        if (preview.unvaluedCurrencies.isNotEmpty()) {
+            Text(
+                "Missing FX rates for " + preview.unvaluedCurrencies.joinToString(", ") +
+                    ". The ledger fallback is 1:1, so this net-worth estimate is incomplete.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         Card {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryRow("Accounts", preview.accountNames.size.toString())
