@@ -33,14 +33,17 @@ The root web app, JavaScript domain engine, IndexedDB persistence, Supabase prov
 
 - [x] Establish Android Gradle application module and Compose baseline.
 - [x] Import DadPay USSD, SIM routing, local beneficiary, diagnostics and UI foundations with its unit tests.
-- [x] Add a read-only native preview for existing OmniPocket JSON backups, with parser tests and calculated net worth, account balances and goal progress.
+- [x] Add a native wealth workspace with Overview, Accounts, Activity, Goals and Import & Sync destinations; persist the original backup JSON in app-private storage and restore the calculated snapshot on launch.
+- [x] Add native CSV statement detection and an in-app staged-row review surface; rows are not posted to the ledger.
 - [x] Port the first Kotlin ledger parity slice: effective transaction filtering, historical account balances, transfers, FX conversion, net worth and goal progress.
-- [ ] Build a unified OmniPocket native shell and navigation across Wealth, Activity, Accounts, Goals, Import and Pay.
-- [ ] Turn the read-only backup preview into a verified, transactional import after the Kotlin domain and persistence layers are ready.
+- [x] Build the initial OmniPocket native shell and navigation across Overview, Accounts, Activity, Goals and Import & Sync, with DadPay banking tools available as a separate area.
+- [ ] Turn the locally preserved backup snapshot into a verified, transactional Room-ledger import after schema parity, validation and rollback are ready.
+- [ ] Add create/edit/delete transaction flows and account/goal management.
+- [ ] Complete statement import with column mapping, duplicate detection, account mapping and explicit confirmation.
 - [x] Start the Kotlin financial-domain parity layer for account balances, effective transactions, transfers, FX conversion, net worth and goal progress, with unit tests.
 - [ ] Complete parity for remaining domain functions and run shared fixture comparisons against the JavaScript engine.
 - [ ] Add explicit, tested data migration and backup/restore between web and Android.
-- [ ] Connect native sync to the existing Supabase provider boundary.
+- [ ] Connect native sync to the existing Supabase provider boundary with authenticated sessions, conflict handling, idempotency and offline retry; the current native build explicitly remains local-only.
 - [ ] Add Android CI, debug APK artifacts, release signing through secrets and physical-device SIM/USSD validation.
 - [ ] Keep the web/PWA release and test workflows green throughout.
 
