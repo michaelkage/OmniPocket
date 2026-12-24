@@ -69,9 +69,15 @@ private fun OmniPocketApp() {
     val scope = rememberCoroutineScope()
     var backupRaw by remember { mutableStateOf<String?>(null) }
     var stagedStatementRows by remember { mutableStateOf<List<StatementRow>>(emptyList()) }
-    val backupPreview = remember(backupRaw) { backupRaw?.let { runCatching { OmniPocketBackupParser.parse(it) }.getOrNull() } }
+    var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
     LaunchedEffect(Unit) {
         backupRaw = withContext(Dispatchers.IO) { runCatching { wealthRepository.readBackup() }.getOrNull() }
+    }
+    LaunchedEffect(backupRaw) {
+        val raw = backupRaw
+        backupPreview = withContext(Dispatchers.IO) {
+            raw?.let { runCatching { OmniPocketBackupParser.parse(it) }.getOrNull() }
+        }
     }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -81,8 +87,10 @@ private fun OmniPocketApp() {
                         context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                             ?: error("Could not read the selected backup file.")
                     }
-                    OmniPocketBackupParser.parse(raw)
-                    withContext(Dispatchers.IO) { wealthRepository.saveBackup(raw) }
+                    withContext(Dispatchers.IO) {
+                        OmniPocketBackupParser.parse(raw)
+                        wealthRepository.saveBackup(raw)
+                    }
                     raw
                 }
                 result.onSuccess { savedRaw ->
