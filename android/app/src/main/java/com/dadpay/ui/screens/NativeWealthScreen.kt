@@ -77,6 +77,7 @@ fun NativeWealthScreen(
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
+    onConfirmStatementImport: (String) -> Unit,
     onAddTransaction: (NativeTransactionDraft) -> Unit,
     onAddGoal: (NativeGoalDraft) -> Unit,
     onBanking: () -> Unit,
@@ -124,7 +125,7 @@ fun NativeWealthScreen(
             WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup)
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
@@ -329,8 +330,16 @@ private fun ImportContent(
     onImportBackup: () -> Unit,
     onImportStatement: () -> Unit,
     stagedRows: List<StatementRow>,
-    onClearStagedRows: () -> Unit
+    onClearStagedRows: () -> Unit,
+    onConfirmImport: (String) -> Unit
 ) {
+    var selectedAccountId by remember(preview, stagedRows) {
+        mutableStateOf(preview?.accountBalances?.firstOrNull { !it.archived }?.id.orEmpty())
+    }
+    var accountMenuExpanded by remember { mutableStateOf(false) }
+    val availableAccounts = preview?.accountBalances?.filterNot { it.archived }.orEmpty()
+    val selectedAccount = availableAccounts.firstOrNull { it.id == selectedAccountId }
+    val currencyMatches = selectedAccount != null && stagedRows.all { it.currency.equals(selectedAccount.currency, true) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SectionHeading("Bring data in", "IMPORT") }
         item {
@@ -357,7 +366,27 @@ private fun ImportContent(
                 Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Nothing has been added to your ledger.", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Check the detected rows below. Account mapping, duplicate checks and confirmation are still required before import.", color = DadPayMuted, fontSize = 12.sp)
+                        Text("Choose the destination account. Matching rows already in that account will be skipped as duplicates.", color = DadPayMuted, fontSize = 12.sp)
+                        Box {
+                            OutlinedButton(
+                                onClick = { accountMenuExpanded = true },
+                                enabled = availableAccounts.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(selectedAccount?.let { it.name + " · " + it.currency } ?: "Choose destination account", maxLines = 1)
+                            }
+                            DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
+                                availableAccounts.forEach { account ->
+                                    DropdownMenuItem(
+                                        text = { Text(account.name + " · " + account.currency) },
+                                        onClick = { selectedAccountId = account.id; accountMenuExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        if (!currencyMatches) {
+                            Text("Every statement row must use the selected account currency. Split mixed-currency statements or choose a matching account.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
                         stagedRows.take(12).forEach { row ->
                             HorizontalDivider(color = Color(0xFFE8EEE8))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -369,6 +398,10 @@ private fun ImportContent(
                             }
                         }
                         if (stagedRows.size > 12) Text("And " + (stagedRows.size - 12) + " more rows…", color = DadPayMuted, fontSize = 11.sp)
+                        Button(
+                            onClick = { onConfirmImport(selectedAccountId) },
+                            enabled = currencyMatches && stagedRows.isNotEmpty()
+                        ) { Text("Import " + stagedRows.size + " rows") }
                         OutlinedButton(onClick = onClearStagedRows) { Text("Clear staged statement") }
                     }
                 }
