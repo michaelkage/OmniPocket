@@ -1,0 +1,396 @@
+package com.dadpay.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dadpay.data.OmniPocketBackupPreview
+import com.dadpay.data.AccountBalancePreview
+import com.dadpay.data.TransactionPreview
+import com.dadpay.data.GoalProgressPreview
+import com.dadpay.ui.theme.DadPayCharcoal
+import com.dadpay.ui.theme.DadPayEmerald
+import com.dadpay.ui.theme.DadPayMuted
+import com.dadpay.ui.theme.DadPayOffWhite
+import com.dadpay.ui.theme.DadPayOrange
+import java.util.Locale
+
+private enum class WealthTab(val label: String, val symbol: String) {
+    OVERVIEW("Overview", "⌂"),
+    ACCOUNTS("Accounts", "▤"),
+    ACTIVITY("Activity", "↗"),
+    GOALS("Goals", "◎"),
+    IMPORT("Import & sync", "⇧")
+}
+
+@Composable
+fun NativeWealthScreen(
+    preview: OmniPocketBackupPreview?,
+    onImportBackup: () -> Unit,
+    onImportStatement: () -> Unit,
+    onBanking: () -> Unit,
+    onSetup: () -> Unit
+) {
+    var selectedTab by remember { mutableStateOf(WealthTab.OVERVIEW) }
+    Column(
+        Modifier.fillMaxSize().background(DadPayOffWhite)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 18.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("OMNIPOCKET", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = DadPayEmerald)
+                Text("Your wealth, clearly.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+            }
+            TextButton(onClick = onSetup) { Text("Settings", color = DadPayCharcoal) }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            WealthTab.values().forEach { tab ->
+                val active = selectedTab == tab
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                        .background(if (active) DadPayCharcoal else Color.Transparent)
+                        .clickable { selectedTab = tab }.padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(tab.symbol, color = if (active) Color.White else DadPayMuted, fontSize = 18.sp)
+                    Text(tab.label, color = if (active) Color.White else DadPayMuted, fontSize = 9.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+        when (selectedTab) {
+            WealthTab.OVERVIEW -> OverviewContent(preview, onImportBackup, onBanking)
+            WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup)
+            WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup)
+            WealthTab.GOALS -> GoalsContent(preview, onImportBackup)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement)
+        }
+    }
+}
+
+@Composable
+private fun OverviewContent(
+    preview: OmniPocketBackupPreview?,
+    onImportBackup: () -> Unit,
+    onBanking: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Spacer(Modifier.height(2.dp))
+            if (preview == null) {
+                EmptyWealthCard(onImportBackup)
+            } else {
+                BalanceHero(preview)
+            }
+        }
+        if (preview != null) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("INCOME", preview.baseCurrency + " " + money(preview.incomeTotal), DadPayEmerald, Modifier.weight(1f))
+                    MetricCard("SPENDING", preview.baseCurrency + " " + money(preview.expenseTotal), DadPayOrange, Modifier.weight(1f))
+                }
+            }
+            item { SectionHeading("Your accounts", "ACCOUNTS") }
+            items(preview.accountBalances.filterNot { it.archived }.take(3)) { AccountRow(it) }
+            item { SectionHeading("Latest activity", "RECENT") }
+            items(preview.transactions.take(4)) { TransactionRow(it) }
+            item { SectionHeading("Goals in motion", "GOALS") }
+            items(preview.goalProgress.take(2)) { GoalRow(it) }
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8)),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Banking shortcuts", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                    Text("Keep your GTBank USSD and dual-SIM tools close without mixing them into your wealth ledger.", fontSize = 13.sp, color = DadPayMuted)
+                    OutlinedButton(onClick = onBanking) { Text("Open banking tools") }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun BalanceHero(preview: OmniPocketBackupPreview) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = DadPayCharcoal)
+    ) {
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("TOTAL NET WORTH", color = Color(0xFFB7C9BB), fontSize = 11.sp, letterSpacing = 1.6.sp, modifier = Modifier.weight(1f))
+                Text("LOCAL SNAPSHOT", color = Color(0xFFB7C9BB), fontSize = 9.sp, letterSpacing = 1.sp)
+            }
+            Text(preview.baseCurrency + " " + money(preview.netWorth), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF73D49A)))
+                Spacer(Modifier.width(7.dp))
+                Text(preview.accountBalances.count { !it.archived }.toString() + " active accounts", color = Color(0xFFD2DED5), fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                Text(preview.baseCurrency, color = Color(0xFFD2DED5), fontSize = 12.sp)
+            }
+            if (preview.unvaluedCurrencies.isNotEmpty()) {
+                Text("FX rates missing for " + preview.unvaluedCurrencies.joinToString(", "), color = Color(0xFFFFC28C), fontSize = 11.sp)
+            }
+            MiniTrend()
+        }
+    }
+}
+
+@Composable
+private fun MiniTrend() {
+    Canvas(Modifier.fillMaxWidth().height(48.dp)) {
+        val points = listOf(0.82f, 0.68f, 0.74f, 0.44f, 0.58f, 0.34f, 0.39f, 0.18f, 0.28f, 0.12f)
+        val path = Path()
+        points.forEachIndexed { index, value ->
+            val x = size.width * index / (points.size - 1)
+            val y = size.height * value
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, Color(0xFF72D39A), style = Stroke(width = 3.dp.toPx()))
+    }
+}
+
+@Composable
+private fun EmptyWealthCard(onImportBackup: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = DadPayCharcoal)
+    ) {
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("YOUR MONEY, ONE VIEW", color = Color(0xFFB7C9BB), fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Text("Bring your wealth into focus.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+            Text("Open an OmniPocket backup to see your balances, accounts, activity and goals here.", color = Color(0xFFD2DED5), fontSize = 14.sp)
+            Button(onClick = onImportBackup) { Text("Choose backup") }
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, color = DadPayMuted)
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, eyebrow: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal, modifier = Modifier.weight(1f))
+        Text(eyebrow, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = DadPayMuted)
+    }
+}
+
+@Composable
+private fun AccountsContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit) {
+    if (preview == null) return EmptySection("Accounts are waiting.", "Import a backup to see every wallet and bank account in one place.", onImportBackup)
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { SectionHeading("All accounts", preview.accountBalances.size.toString() + " TOTAL") }
+        items(preview.accountBalances) { AccountRow(it, expanded = true) }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun ActivityContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit) {
+    if (preview == null) return EmptySection("No activity yet.", "Import your existing OmniPocket backup to review transactions.", onImportBackup)
+    var filter by remember { mutableStateOf("All") }
+    val filtered = preview.transactions.filter {
+        filter == "All" || (filter == "Income" && it.type == "income") || (filter == "Spending" && it.type == "expense")
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        SectionHeading("Transactions", preview.transactions.size.toString() + " RECORDS")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+            listOf("All", "Income", "Spending").forEach { item ->
+                Surface(
+                    color = if (filter == item) DadPayCharcoal else Color.White,
+                    shape = RoundedCornerShape(50.dp),
+                    modifier = Modifier.clickable { filter = item }
+                ) {
+                    Text(item, color = if (filter == item) Color.White else DadPayMuted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(filtered) { TransactionRow(it, expanded = true) }
+        }
+    }
+}
+
+@Composable
+private fun GoalsContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit) {
+    if (preview == null) return EmptySection("Make room for big plans.", "Your savings goals and progress will appear here after backup import.", onImportBackup)
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { SectionHeading("Your goals", preview.goalProgress.size.toString() + " GOALS") }
+        items(preview.goalProgress) { GoalRow(it, expanded = true) }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun ImportContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit, onImportStatement: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { SectionHeading("Bring data in", "IMPORT") }
+        item {
+            ImportCard(
+                title = "OmniPocket backup",
+                body = if (preview == null) "Read your accounts, transactions and goals from an existing JSON backup." else "Last preview: " + preview.accountBalances.size + " accounts · " + preview.transactions.size + " transactions.",
+                action = "Choose backup",
+                onClick = onImportBackup
+            )
+        }
+        item {
+            ImportCard(
+                title = "Bank statement",
+                body = "Select a CSV statement, review detected rows and map the columns before anything enters your ledger.",
+                action = "Choose CSV statement",
+                onClick = onImportStatement
+            )
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8))) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Sync status", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                    Text("Local-first mode", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Your native workspace is designed to work offline. Cloud sync is not connected in this build; no data is being uploaded in the background.", color = DadPayMuted, fontSize = 12.sp)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun ImportCard(title: String, body: String, action: String, onClick: () -> Unit) {
+    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+            Text(body, fontSize = 13.sp, color = DadPayMuted)
+            OutlinedButton(onClick = onClick) { Text(action) }
+        }
+    }
+}
+
+@Composable
+private fun EmptySection(title: String, body: String, onImportBackup: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+        Text(body, color = DadPayMuted)
+        Button(onClick = onImportBackup) { Text("Import OmniPocket backup") }
+    }
+}
+
+@Composable
+private fun AccountRow(account: AccountBalancePreview, expanded: Boolean = false) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE8EEE8)), contentAlignment = Alignment.Center) {
+            Text("▤", fontSize = 19.sp, color = DadPayEmerald)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(account.name, fontWeight = FontWeight.SemiBold, color = DadPayCharcoal, fontSize = 14.sp)
+            Text(account.currency + if (account.archived) " · Archived" else " · Active", color = DadPayMuted, fontSize = 11.sp)
+        }
+        Text(account.currency + " " + money(account.balance), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+    }
+}
+
+@Composable
+private fun TransactionRow(transaction: TransactionPreview, expanded: Boolean = false) {
+    val positive = transaction.type == "income"
+    val amountColor = if (positive) DadPayEmerald else DadPayCharcoal
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(if (positive) Color(0xFFE5F2E9) else Color(0xFFF5ECE7)), contentAlignment = Alignment.Center) {
+            Text(if (positive) "↙" else "↗", color = if (positive) DadPayEmerald else DadPayOrange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(transaction.note?.takeIf { it.isNotBlank() } ?: transaction.category ?: transaction.type.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold, color = DadPayCharcoal, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(transaction.date, transaction.accountName, transaction.status).joinToString(" · "), color = DadPayMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text((if (positive) "+" else if (transaction.type == "expense") "−" else "") + transaction.currency + " " + money(transaction.amount), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amountColor)
+    }
+}
+
+@Composable
+private fun GoalRow(goal: GoalProgressPreview, expanded: Boolean = false) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(goal.name, fontWeight = FontWeight.Bold, color = DadPayCharcoal, modifier = Modifier.weight(1f))
+                Text(String.format(Locale.US, "%.0f%%", goal.percentage), color = DadPayEmerald, fontWeight = FontWeight.Bold)
+            }
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFFE8EEE8))) {
+                Box(Modifier.fillMaxWidth((goal.percentage / 100.0).toFloat().coerceIn(0f, 1f)).height(8.dp).clip(CircleShape).background(DadPayEmerald))
+            }
+            Text(goal.currency + " " + money(goal.current) + " of " + money(goal.target), fontSize = 11.sp, color = DadPayMuted)
+        }
+    }
+}
+
+@Composable
+private fun SectionSpacer() { Spacer(Modifier.height(8.dp)) }
+
+private fun money(value: Double): String = String.format(Locale.US, "%,.2f", value)
