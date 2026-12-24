@@ -195,6 +195,30 @@ private fun OmniPocketApp() {
                 onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
                 stagedStatementRows = stagedStatementRows,
                 onClearStatementRows = { stagedStatementRows = emptyList() },
+                onConfirmStatementImport = { accountId ->
+                    if (backupRaw == null) {
+                        Toast.makeText(context, "Import an OmniPocket backup before posting statement rows.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    wealthRepository.importStatementRows(accountId, stagedStatementRows)
+                                }
+                            }
+                            result.onSuccess { summary ->
+                                backupRaw = withContext(Dispatchers.IO) { wealthRepository.readBackup() }
+                                stagedStatementRows = emptyList()
+                                Toast.makeText(
+                                    context,
+                                    summary.imported.toString() + " imported · " + summary.duplicatesSkipped + " duplicates skipped.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not import this statement.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
                 onAddTransaction = { draft ->
                     val current = backupRaw
                     if (current == null) {
