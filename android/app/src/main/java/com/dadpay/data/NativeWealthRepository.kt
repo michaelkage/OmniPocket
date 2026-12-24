@@ -7,6 +7,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import java.time.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -81,7 +82,7 @@ internal object NativeWealthJsonMutations {
     fun appendTransaction(rawJson: String, accountId: String, type: String, amount: Double, date: String, category: String, note: String): String {
         require(type == "income" || type == "expense") { "Choose income or spending." }
         require(amount.isFinite() && amount > 0.0) { "Enter an amount greater than zero." }
-        require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Use a valid transaction date." }
+        require(runCatching { LocalDate.parse(date) }.isSuccess) { "Use a valid transaction date." }
         val root = Json.parseToJsonElement(rawJson).jsonObject
         val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
         val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
