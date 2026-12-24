@@ -84,6 +84,26 @@ class NativeWealthRepository(context: Context) {
     }
 
     @Synchronized
+    fun addAccountToStoredBackup(name: String, currency: String, openingBalance: Double): String {
+        val updated = NativeWealthJsonMutations.appendAccount(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            name, currency, openingBalance
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
+    fun setAccountArchived(accountId: String, archived: Boolean): String {
+        val updated = NativeWealthJsonMutations.setAccountArchived(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            accountId, archived
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
     fun clearBackup() {
         if (backupFile.exists() && !backupFile.delete()) error("Could not delete the local backup.")
     }
@@ -186,6 +206,42 @@ internal object NativeWealthJsonMutations {
             JsonObject(root + ("data" to updatedData)).toString(),
             StatementImportResult(additions.size, duplicates)
         )
+    }
+
+    fun appendAccount(rawJson: String, name: String, currency: String, openingBalance: Double): String {
+        require(name.isNotBlank()) { "Give the account a name." }
+        val normalizedCurrency = currency.trim().uppercase()
+        require(normalizedCurrency.matches(Regex("[A-Z]{3}"))) { "Use a three-letter currency code." }
+        require(openingBalance.isFinite()) { "Enter a valid opening balance." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val current = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val account = buildJsonObject {
+            put("id", JsonPrimitive(UUID.randomUUID().toString()))
+            put("name", JsonPrimitive(name.trim()))
+            put("currency", JsonPrimitive(normalizedCurrency))
+            put("openingBalance", JsonPrimitive(openingBalance))
+            put("archived", JsonPrimitive(false))
+        }
+        val updatedData = JsonObject(data + ("accounts" to JsonArray(current + account)))
+        return JsonObject(root + ("data" to updatedData)).toString()
+    }
+
+    fun setAccountArchived(rawJson: String, accountId: String, archived: Boolean): String {
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val current = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        var found = false
+        val updatedAccounts = JsonArray(current.map { element ->
+            val row = element.jsonObject
+            if (row["id"]?.jsonPrimitive?.contentOrNull == accountId) {
+                found = true
+                JsonObject(row + ("archived" to JsonPrimitive(archived)))
+            } else element
+        })
+        require(found) { "Account could not be found." }
+        val updatedData = JsonObject(data + ("accounts" to updatedAccounts))
+        return JsonObject(root + ("data" to updatedData)).toString()
     }
 
     fun appendGoal(rawJson: String, name: String, target: Double, currency: String, accountIds: List<String>): String {
