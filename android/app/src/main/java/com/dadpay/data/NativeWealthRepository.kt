@@ -59,6 +59,25 @@ class NativeWealthRepository(context: Context) {
         return updated
     }
 
+    @Synchronized
+    fun updateTransactionInStoredBackup(id: String, accountId: String, type: String, amount: Double, date: String, category: String, note: String): String {
+        val updated = NativeWealthJsonMutations.updateTransaction(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            id, accountId, type, amount, date, category, note
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
+    fun deleteTransactionFromStoredBackup(id: String): String {
+        val updated = NativeWealthJsonMutations.deleteTransaction(
+            readBackup() ?: error("Import an OmniPocket backup first."), id
+        )
+        saveBackup(updated)
+        return updated
+    }
+
     fun appendGoal(rawJson: String, name: String, target: Double, currency: String, accountIds: List<String>) =
         NativeWealthJsonMutations.appendGoal(rawJson, name, target, currency, accountIds)
 
@@ -141,6 +160,48 @@ internal object NativeWealthJsonMutations {
         val current = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
         val updatedData = JsonObject(data + ("transactions" to JsonArray(current + transaction)))
         return JsonObject(root + ("data" to updatedData)).toString()
+    }
+
+    fun updateTransaction(rawJson: String, id: String, accountId: String, type: String, amount: Double, date: String, category: String, note: String): String {
+        require(type == "income" || type == "expense") { "Choose income or spending." }
+        require(amount.isFinite() && amount > 0.0) { "Enter an amount greater than zero." }
+        require(runCatching { LocalDate.parse(date) }.isSuccess) { "Use a valid transaction date." }
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val account = accounts.firstOrNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == accountId }?.jsonObject
+            ?: error("Choose an account from this backup.")
+        require(account["archived"]?.jsonPrimitive?.contentOrNull != "true") { "Archived accounts cannot receive new activity." }
+        val currency = account["currency"]?.jsonPrimitive?.contentOrNull ?: "NGN"
+        val current = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        var found = false
+        val updated = JsonArray(current.map { element ->
+            val row = element.jsonObject
+            if (row["id"]?.jsonPrimitive?.contentOrNull == id) {
+                found = true
+                var next = row + mapOf(
+                    "date" to JsonPrimitive(date),
+                    "type" to JsonPrimitive(type),
+                    "amount" to JsonPrimitive(amount),
+                    "currency" to JsonPrimitive(currency),
+                    "sourceAccountId" to JsonPrimitive(accountId)
+                )
+                next = if (category.isBlank()) JsonObject(next - "category") else JsonObject(next + ("category" to JsonPrimitive(category.trim())))
+                next = if (note.isBlank()) JsonObject(next - "note") else JsonObject(next + ("note" to JsonPrimitive(note.trim())))
+                next
+            } else element
+        })
+        require(found) { "Transaction could not be found." }
+        return JsonObject(root + ("data" to JsonObject(data + ("transactions" to updated)))).toString()
+    }
+
+    fun deleteTransaction(rawJson: String, id: String): String {
+        val root = Json.parseToJsonElement(rawJson).jsonObject
+        val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
+        val current = data["transactions"] as? JsonArray ?: JsonArray(emptyList())
+        val updated = JsonArray(current.filterNot { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == id })
+        require(updated.size < current.size) { "Transaction could not be found." }
+        return JsonObject(root + ("data" to JsonObject(data + ("transactions" to updated)))).toString()
     }
 
     fun importStatementRows(rawJson: String, accountId: String, rows: List<StatementRow>): StatementMutation {
