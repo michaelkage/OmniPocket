@@ -100,8 +100,10 @@ assert(storage.includes("tx.onabort = () => reject(tx.error || new Error(\"OmniP
 assert(storage.includes("OmniPocket read was aborted."), "storage reads must reject on aborted transactions");
 assert(storage.includes("tx.oncomplete = () => resolve(result)"), "storage reads must wait for transaction completion before resolving");
 assert(storage.includes("localStorage.removeItem(this.legacyKey)"), "clearing and migration must remove the legacy fallback to prevent stale data resurrection");
-const legacyMigration = storage.slice(storage.indexOf("// One-time migration from the V1 localStorage snapshot"), storage.indexOf("    return null;", storage.indexOf("// One-time migration from the V1 localStorage snapshot")));
-assert(legacyMigration.indexOf("await this.save(legacy);") < legacyMigration.indexOf("localStorage.removeItem(this.legacyKey);"), "legacy localStorage data must only be removed after its IndexedDB write commits");
+const bootstrapMigration = app.slice(app.indexOf("async function bootstrapStorage()"), app.indexOf("\nfunction migrateState"));
+assert(bootstrapMigration.indexOf("state = migrateState(loaded || loadState());") < bootstrapMigration.indexOf("await storage.save(state);"), "bootstrap must normalize legacy data before committing it to normalized stores");
+assert(storage.includes("tx.oncomplete = () => {\n        this.cache = nextCache;"), "normalized persistence must wait for the IndexedDB transaction to commit");
+assert(storage.includes("localStorage.removeItem(this.legacyKey)"), "legacy localStorage data must only be removed after normalized persistence commits");
 assert(app.includes("persistenceReady = false;"), "failed IndexedDB saves must switch persistence to local fallback");
 const persistenceBlock = app.slice(app.indexOf("function flushPersistence()"), app.indexOf("function account(id)"));
 assert(persistenceBlock.includes("await storage.save(snapshot);\n        return;"), "healthy IndexedDB writes must return without a synchronous localStorage mirror");
