@@ -36,7 +36,8 @@ The root web app, JavaScript domain engine, IndexedDB persistence, Supabase prov
 - [x] Add a read-only native preview for existing OmniPocket JSON backups, with parser tests.
 - [ ] Build a unified OmniPocket native shell and navigation across Wealth, Activity, Accounts, Goals, Import and Pay.
 - [ ] Turn the read-only backup preview into a verified, transactional import after the Kotlin domain and persistence layers are ready.
-- [ ] Port the financial domain into a Kotlin module with parity tests against the JavaScript engine.
+- [x] Start the Kotlin financial-domain parity layer for account balances, effective transactions, transfers, FX conversion, net worth and goal progress, with unit tests.
+- [ ] Complete parity for remaining domain functions and run shared fixture comparisons against the JavaScript engine.
 - [ ] Add explicit, tested data migration and backup/restore between web and Android.
 - [ ] Connect native sync to the existing Supabase provider boundary.
 - [ ] Add Android CI, debug APK artifacts, release signing through secrets and physical-device SIM/USSD validation.
