@@ -5,11 +5,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 private val DadPayColorScheme = lightColorScheme(
-    primary = DadPayOrange,
+    primary = DadPayEmerald,
     onPrimary = DadPayWhite,
-    secondary = DadPayEmerald,
+    secondary = DadPayOrange,
     onSecondary = DadPayWhite,
-    tertiary = DadPayEmerald,
+    tertiary = DadPayOrange,
     onTertiary = DadPayWhite,
     background = DadPayOffWhite,
     onBackground = DadPayCharcoal,
