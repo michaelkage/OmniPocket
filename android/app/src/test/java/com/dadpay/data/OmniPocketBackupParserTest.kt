@@ -68,6 +68,30 @@ class OmniPocketBackupParserTest {
         assertEquals(50.0, budget.percentage, 0.0001)
     }
 
+
+    @Test
+    fun parsesRecurringSchedulesSeparatelyFromActualTransactions() {
+        val raw = """{
+            "format":"omnipocket-backup","version":2,
+            "data":{
+                "settings":{"baseCurrency":"NGN"},
+                "accounts":[{"id":"cash","name":"Main wallet","currency":"NGN","openingBalance":1000}],
+                "transactions":[{"id":"actual","date":"2026-12-01","type":"expense","amount":500,"currency":"NGN","sourceAccountId":"cash","status":"recorded"}],
+                "recurringTransactions":[
+                    {"id":"rent","title":"Rent","type":"expense","amount":75000,"currency":"NGN","accountId":"cash","startDate":"2026-12-31","nextDueDate":"2026-12-31","cadence":"monthly","anchorDay":31,"active":true,"category":"Housing"}
+                ]
+            }
+        }"""
+        val preview = OmniPocketBackupParser.parse(raw)
+        assertEquals(1, preview.transactions.size)
+        assertEquals("actual", preview.transactions.single().id)
+        assertEquals(1, preview.recurringItems.size)
+        assertEquals("Rent", preview.recurringItems.single().title)
+        assertEquals("Main wallet", preview.recurringItems.single().accountName)
+        assertEquals("2026-12-31", preview.recurringItems.single().nextDueDate)
+        assertEquals(true, preview.recurringItems.single().active)
+    }
+
     @Test
     fun rejectsFilesThatAreNotOmniPocketBackups() {
         assertThrows(IllegalArgumentException::class.java) {
