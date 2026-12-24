@@ -386,6 +386,7 @@ internal object NativeWealthJsonMutations {
         val schedule = schedules[index].jsonObject
         require(schedule["active"]?.jsonPrimitive?.contentOrNull != "false") { "This recurring item is paused." }
         val due = runCatching { LocalDate.parse(dueDate) }.getOrElse { error("Choose a valid due date.") }
+        require(!due.isAfter(LocalDate.now())) { "This occurrence is not due yet." }
         val nextDue = runCatching { LocalDate.parse(schedule["nextDueDate"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
             .getOrElse { error("Recurring item has an invalid next due date.") }
         require(due == nextDue) { "This occurrence is no longer the next scheduled item. Refresh the calendar." }
@@ -402,6 +403,10 @@ internal object NativeWealthJsonMutations {
         val type = schedule["type"]?.jsonPrimitive?.contentOrNull ?: error("Recurring type is missing.")
         require(type == "income" || type == "expense") { "Recurring type is unsupported." }
         val accountId = schedule["accountId"]?.jsonPrimitive?.contentOrNull ?: error("Recurring account is missing.")
+        val accounts = data["accounts"] as? JsonArray ?: JsonArray(emptyList())
+        val account = accounts.firstOrNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull == accountId }?.jsonObject
+            ?: error("The recurring account no longer exists.")
+        require(account["archived"]?.jsonPrimitive?.contentOrNull != "true") { "Restore the account before posting this occurrence." }
         val currency = schedule["currency"]?.jsonPrimitive?.contentOrNull ?: "NGN"
         val transaction = buildJsonObject {
             put("id", JsonPrimitive(UUID.randomUUID().toString()))
