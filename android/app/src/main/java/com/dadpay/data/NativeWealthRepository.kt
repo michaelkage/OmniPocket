@@ -104,6 +104,26 @@ class NativeWealthRepository(context: Context) {
     }
 
     @Synchronized
+    fun addRecurringToStoredBackup(draft: NativeRecurringDraft): String {
+        val updated = NativeWealthJsonMutations.appendRecurring(
+            readBackup() ?: error("Import an OmniPocket backup first."),
+            draft.title, draft.type, draft.amount, draft.accountId, draft.startDate,
+            draft.cadence, draft.category, draft.note, draft.endDate
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
+    fun postRecurringOccurrence(id: String, dueDate: String): String {
+        val updated = NativeWealthJsonMutations.postRecurringOccurrence(
+            readBackup() ?: error("Import an OmniPocket backup first."), id, dueDate
+        )
+        saveBackup(updated)
+        return updated
+    }
+
+    @Synchronized
     fun addGoalToStoredBackup(name: String, target: Double, currency: String, accountIds: List<String>): String {
         val updated = NativeWealthJsonMutations.appendGoal(
             readBackup() ?: error("Import an OmniPocket backup first."),
@@ -314,27 +334,6 @@ internal object NativeWealthJsonMutations {
         require(found) { "Account could not be found." }
         val updatedData = JsonObject(data + ("accounts" to updatedAccounts))
         return JsonObject(root + ("data" to updatedData)).toString()
-    }
-
-
-    @Synchronized
-    fun addRecurringToStoredBackup(draft: NativeRecurringDraft): String {
-        val updated = NativeWealthJsonMutations.appendRecurring(
-            readBackup() ?: error("Import an OmniPocket backup first."),
-            draft.title, draft.type, draft.amount, draft.accountId, draft.startDate,
-            draft.cadence, draft.category, draft.note, draft.endDate
-        )
-        saveBackup(updated)
-        return updated
-    }
-
-    @Synchronized
-    fun postRecurringOccurrence(id: String, dueDate: String): String {
-        val updated = NativeWealthJsonMutations.postRecurringOccurrence(
-            readBackup() ?: error("Import an OmniPocket backup first."), id, dueDate
-        )
-        saveBackup(updated)
-        return updated
     }
 
 
