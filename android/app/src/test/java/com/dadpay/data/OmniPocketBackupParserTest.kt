@@ -6,19 +6,27 @@ import org.junit.Test
 
 class OmniPocketBackupParserTest {
     @Test
-    fun parsesOmniPocketBackupWithoutMutatingItsPayload() {
+    fun parsesBackupAndCalculatesLedgerSnapshotWithFx() {
         val raw = """{
             "format":"omnipocket-backup",
             "version":2,
             "exportedAt":"2026-12-24T10:00:00.000Z",
             "data":{
-                "settings":{"baseCurrency":"NGN"},
+                "settings":{
+                    "baseCurrency":"NGN",
+                    "fx":{"rates":{"USD":{"NGN":1500}}}
+                },
                 "accounts":[
-                    {"name":"Main account","currency":"NGN"},
-                    {"name":"Dollar savings","currency":"USD"}
+                    {"id":"main","name":"Main account","currency":"NGN","openingBalance":100000},
+                    {"id":"dollar","name":"Dollar savings","currency":"USD","openingBalance":100}
                 ],
-                "transactions":[{"id":"t1"},{"id":"t2"}],
-                "goals":[{"id":"g1"}]
+                "transactions":[
+                    {"id":"expense","date":"2026-12-02","type":"expense","amount":1000,"currency":"NGN","sourceAccountId":"main"},
+                    {"id":"pending","date":"2026-12-03","type":"income","amount":5000,"currency":"NGN","sourceAccountId":"main","bankStatus":"pending"}
+                ],
+                "goals":[
+                    {"id":"goal","name":"Emergency fund","currency":"NGN","target":300000,"accountIds":["main","dollar"]}
+                ]
             }
         }"""
         val preview = OmniPocketBackupParser.parse(raw)
@@ -28,6 +36,11 @@ class OmniPocketBackupParserTest {
         assertEquals(2, preview.transactionCount)
         assertEquals(1, preview.goalCount)
         assertEquals(2, preview.version)
+        assertEquals(249000.0, preview.netWorth, 0.0001)
+        assertEquals(99000.0, preview.accountBalances.first().balance, 0.0001)
+        assertEquals("Emergency fund", preview.goalProgress.single().name)
+        assertEquals(249000.0, preview.goalProgress.single().current, 0.0001)
+        assertEquals(83.0, preview.goalProgress.single().percentage, 0.0001)
     }
 
     @Test
