@@ -18,8 +18,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * Keeps the user's imported backup in app-private storage. The original JSON is
- * preserved byte-for-byte so future migrations can re-parse it without lossy rewrites.
+ * Keeps an app-private working copy of the user's imported backup. Initial import is
+ * byte-preserving; native transaction/goal writes update this copy without touching
+ * the original file selected by the user.
  */
 class NativeWealthRepository(context: Context) {
     private val backupFile = File(context.applicationContext.filesDir, "omnipocket-wealth-backup.json")
