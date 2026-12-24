@@ -1,0 +1,61 @@
+package com.dadpay.data
+
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class NativeWealthRepositoryTest {
+    private val repository = NativeWealthRepositoryTestAccess()
+
+    @Test
+    fun appendsIncomeWithoutDroppingExistingBackupData() {
+        val updated = repository.appendTransaction(
+            fixture, "cash", "income", 2500.0, "2026-12-24", "Salary", "December pay"
+        )
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(updated).jsonObject
+        val data = root.getValue("data").jsonObject
+        val rows = data.getValue("transactions").jsonArray
+        assertEquals(1, rows.size)
+        assertEquals("income", rows.single().jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals("NGN", rows.single().jsonObject.getValue("currency").jsonPrimitive.content)
+        assertEquals("cash", rows.single().jsonObject.getValue("sourceAccountId").jsonPrimitive.content)
+        assertEquals("keep-me", data.getValue("settings").jsonObject.getValue("marker").jsonPrimitive.content)
+    }
+
+    @Test
+    fun appendsGoalForSelectedAccount() {
+        val updated = repository.appendGoal(fixture, "Emergency fund", 50000.0, "NGN", listOf("cash"))
+        val data = kotlinx.serialization.json.Json.parseToJsonElement(updated).jsonObject.getValue("data").jsonObject
+        val goal = data.getValue("goals").jsonArray.single().jsonObject
+        assertEquals("Emergency fund", goal.getValue("name").jsonPrimitive.content)
+        assertEquals("cash", goal.getValue("accountIds").jsonArray.single().jsonPrimitive.content)
+    }
+
+    @Test
+    fun rejectsEntriesForArchivedAccounts() {
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.appendTransaction(fixture.replace("\"archived\":false", "\"archived\":true"), "cash", "expense", 10.0, "2026-12-24", "Food", "")
+        }
+    }
+
+    private val fixture = """{
+        "format":"omnipocket-backup","version":2,
+        "data":{
+            "settings":{"baseCurrency":"NGN","marker":"keep-me"},
+            "accounts":[{"id":"cash","name":"Cash","currency":"NGN","openingBalance":1000,"archived":false}],
+            "transactions":[],
+            "goals":[]
+        }
+    }"""
+}
+
+/** Pure JSON transformation methods tested without constructing an Android Context. */
+private class NativeWealthRepositoryTestAccess {
+    fun appendTransaction(raw: String, accountId: String, type: String, amount: Double, date: String, category: String, note: String) =
+        NativeWealthJsonMutations.appendTransaction(raw, accountId, type, amount, date, category, note)
+    fun appendGoal(raw: String, name: String, target: Double, currency: String, accountIds: List<String>) =
+        NativeWealthJsonMutations.appendGoal(raw, name, target, currency, accountIds)
+}
