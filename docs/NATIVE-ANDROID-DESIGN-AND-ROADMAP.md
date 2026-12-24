@@ -26,7 +26,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 
 - Overview: net-worth snapshot, account count, income and spending totals, recent activity, goals, and a separate banking-tools entry.
 - Accounts: active and archived balances, account creation with opening balance and currency, plus archive/restore controls.
-- Activity: transaction history with all / income / spending filters, plus local income and spending entry flows.
+- Activity: transaction history with all / income / spending filters, local income and spending entry, tap-to-edit existing entries, and confirmed deletion from the local working copy.
 - Goals: progress cards, percentage bars and local goal creation.
 - Import & sync: OmniPocket JSON backup selection, CSV statement staging, destination-account mapping, currency checks, explicit confirmation, duplicate suppression and local-first sync status.
 - Backup persistence: the selected JSON is copied byte-for-byte into app-private storage on initial import and reloaded on next launch; subsequent native entries update only this app-private working copy, never the user's source file.
@@ -45,7 +45,7 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 ## Next implementation gates
 
 1. Add a versioned Room-backed ledger and import the validated backup transactionally with rollback.
-2. Build create/edit/delete transaction flows and account/goal management against the Kotlin financial engine.
+2. Complete goal edit/delete flows and recurring transaction and category-budget models against the Kotlin financial engine.
 3. Expand CSV import with bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation.
 4. Define a sync provider contract and implement authenticated sync against the existing OmniPocket backend only after auth, conflict resolution, idempotency and encryption decisions are reviewed.
 5. Add fixtures shared with the web ledger and parity tests for all money-moving calculations.
