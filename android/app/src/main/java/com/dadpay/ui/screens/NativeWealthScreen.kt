@@ -53,6 +53,7 @@ import com.dadpay.data.TransactionPreview
 import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
+import com.dadpay.data.NativeAccountDraft
 import com.dadpay.data.GoalProgressPreview
 import com.dadpay.ui.theme.DadPayCharcoal
 import com.dadpay.ui.theme.DadPayEmerald
@@ -78,6 +79,8 @@ fun NativeWealthScreen(
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
     onConfirmStatementImport: (String) -> Unit,
+    onAddAccount: (NativeAccountDraft) -> Unit,
+    onToggleAccountArchive: (String, Boolean) -> Unit,
     onAddTransaction: (NativeTransactionDraft) -> Unit,
     onAddGoal: (NativeGoalDraft) -> Unit,
     onBanking: () -> Unit,
@@ -122,7 +125,7 @@ fun NativeWealthScreen(
         }
         when (selectedTab) {
             WealthTab.OVERVIEW -> OverviewContent(preview, onImportBackup, onBanking)
-            WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup)
+            WealthTab.ACCOUNTS -> AccountsContent(preview, onImportBackup, onAddAccount, onToggleAccountArchive)
             WealthTab.ACTIVITY -> ActivityContent(preview, onImportBackup, onAddTransaction)
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal)
             WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
@@ -241,12 +244,35 @@ private fun SectionHeading(title: String, eyebrow: String) {
 }
 
 @Composable
-private fun AccountsContent(preview: OmniPocketBackupPreview?, onImportBackup: () -> Unit) {
+private fun AccountsContent(
+    preview: OmniPocketBackupPreview?,
+    onImportBackup: () -> Unit,
+    onAddAccount: (NativeAccountDraft) -> Unit,
+    onToggleArchive: (String, Boolean) -> Unit
+) {
     if (preview == null) return EmptySection("Accounts are waiting.", "Import a backup to see every wallet and bank account in one place.", onImportBackup)
+    var showAddDialog by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { SectionHeading("All accounts", preview.accountBalances.size.toString() + " TOTAL") }
-        items(preview.accountBalances) { AccountRow(it, expanded = true) }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("All accounts", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                    Text(preview.accountBalances.size.toString() + " TOTAL", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = DadPayMuted)
+                }
+                Button(onClick = { showAddDialog = true }) { Text("Add account") }
+            }
+        }
+        items(preview.accountBalances) { account ->
+            AccountRow(account, expanded = true, onToggleArchive = { onToggleArchive(account.id, !account.archived) })
+        }
         item { Spacer(Modifier.height(16.dp)) }
+    }
+    if (showAddDialog) {
+        AccountEntryDialog(
+            defaultCurrency = preview.baseCurrency,
+            onDismiss = { showAddDialog = false },
+            onSave = { draft -> onAddAccount(draft); showAddDialog = false }
+        )
     }
 }
 
@@ -441,7 +467,11 @@ private fun EmptySection(title: String, body: String, onImportBackup: () -> Unit
 }
 
 @Composable
-private fun AccountRow(account: AccountBalancePreview, expanded: Boolean = false) {
+private fun AccountRow(
+    account: AccountBalancePreview,
+    expanded: Boolean = false,
+    onToggleArchive: (() -> Unit)? = null
+) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).padding(15.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -454,7 +484,14 @@ private fun AccountRow(account: AccountBalancePreview, expanded: Boolean = false
             Text(account.name, fontWeight = FontWeight.SemiBold, color = DadPayCharcoal, fontSize = 14.sp)
             Text(account.currency + if (account.archived) " · Archived" else " · Active", color = DadPayMuted, fontSize = 11.sp)
         }
-        Text(account.currency + " " + money(account.balance), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(account.currency + " " + money(account.balance), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+            if (expanded && onToggleArchive != null) {
+                TextButton(onClick = onToggleArchive) {
+                    Text(if (account.archived) "Restore" else "Archive", fontSize = 10.sp)
+                }
+            }
+        }
     }
 }
 
@@ -626,6 +663,51 @@ private fun GoalEntryDialog(
                     else -> onSave(NativeGoalDraft(name, parsedTarget, selected.currency, listOf(selected.id)))
                 }
             }) { Text("Create goal") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+
+@Composable
+private fun AccountEntryDialog(
+    defaultCurrency: String,
+    onDismiss: () -> Unit,
+    onSave: (NativeAccountDraft) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var currency by remember { mutableStateOf(defaultCurrency) }
+    var openingBalance by remember { mutableStateOf("0") }
+    var validation by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add account") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it; validation = null }, label = { Text("Account name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = currency, onValueChange = { currency = it.uppercase(); validation = null }, label = { Text("Currency (ISO code)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = openingBalance,
+                    onValueChange = { openingBalance = it; validation = null },
+                    label = { Text("Opening balance") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Opening balance is the starting point before any transactions are recorded.", color = DadPayMuted, fontSize = 11.sp)
+                validation?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val parsed = openingBalance.toDoubleOrNull()
+                when {
+                    name.isBlank() -> validation = "Give the account a name."
+                    !currency.trim().matches(Regex("[A-Z]{3}")) -> validation = "Use a three-letter currency code."
+                    parsed == null || !parsed.isFinite() -> validation = "Enter a valid opening balance."
+                    else -> onSave(NativeAccountDraft(name, currency.trim(), parsed))
+                }
+            }) { Text("Add account") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
