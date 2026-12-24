@@ -112,11 +112,11 @@ private fun OmniPocketApp() {
         if (uri != null) {
             scope.launch {
                 val result = runCatching {
-                    val raw = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    withContext(Dispatchers.IO) {
+                        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                             ?: error("Could not read the selected statement.")
+                        StatementCsvParser.parse(raw)
                     }
-                    StatementCsvParser.parse(raw)
                 }
                 result.onSuccess { rows ->
                     stagedStatementRows = rows
