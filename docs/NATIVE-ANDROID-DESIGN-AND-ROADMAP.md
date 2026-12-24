@@ -8,7 +8,7 @@ The native client uses a restrained, editorial wealth interface rather than a ge
 - Dark tokens are also defined in the shared web theme: background `#121414`, surface `#1C1F1F`, text `#ECEDED`, accent `#4E8F6C`, muted `#A5AAA6`, border `#414644`, and danger `#E07B70`; native dark-mode wiring is not enabled yet.
 - Keep the warm danger colour semantic for spending/errors; do not use it as a general accent.
 - Mirror the shared `theme.tokens.json` 8dp baseline grid and Material typography scale for display, headline, title, body and label roles. Android currently uses the platform system font; bundling the shared Roboto Flex font and enabling the dark token set are follow-up polish tasks.
-- Rounded but not pill-shaped surfaces, clear section hierarchy, and a compact five-destination navigation.
+- Compact 4dp card/control geometry from the existing web shape tokens, clear section hierarchy, and a five-destination native navigation.
 - Income and spending use consistent semantic colour and directional cues.
 - No decorative chart pretending to represent account history; historical charts will appear only when dated balance history is available.
 
