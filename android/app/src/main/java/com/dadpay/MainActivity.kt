@@ -33,6 +33,8 @@ import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.StatementCsvParser
 import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeWealthRepository
+import com.dadpay.data.NativeTransactionDraft
+import com.dadpay.data.NativeGoalDraft
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.TransactionMode
@@ -193,6 +195,55 @@ private fun OmniPocketApp() {
                 onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
                 stagedStatementRows = stagedStatementRows,
                 onClearStatementRows = { stagedStatementRows = emptyList() },
+                onAddTransaction = { draft ->
+                    val current = backupRaw
+                    if (current == null) {
+                        Toast.makeText(context, "Import a backup before adding ledger activity.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val updated = wealthRepository.appendTransaction(
+                                        current, draft.accountId, draft.type, draft.amount,
+                                        draft.date, draft.category, draft.note
+                                    )
+                                    wealthRepository.saveBackup(updated)
+                                    updated
+                                }
+                            }
+                            result.onSuccess { updated ->
+                                backupRaw = updated
+                                Toast.makeText(context, "Transaction saved on this device.", Toast.LENGTH_SHORT).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not save transaction.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onAddGoal = { draft ->
+                    val current = backupRaw
+                    if (current == null) {
+                        Toast.makeText(context, "Import a backup before creating a goal.", Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val updated = wealthRepository.appendGoal(
+                                        current, draft.name, draft.target, draft.currency, draft.accountIds
+                                    )
+                                    wealthRepository.saveBackup(updated)
+                                    updated
+                                }
+                            }
+                            result.onSuccess { updated ->
+                                backupRaw = updated
+                                Toast.makeText(context, "Goal saved on this device.", Toast.LENGTH_SHORT).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not save goal.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
                 onBanking = { navController.navigate("banking") },
                 onSetup = { navController.navigate("setup") }
             )
