@@ -4,10 +4,10 @@
 
 The native client uses a restrained, editorial wealth interface rather than a generic expense-tracker template:
 
-- Deep evergreen for primary actions and the balance surface.
-- Warm off-white canvas with clean white account and activity surfaces.
-- A small warm-orange accent reserved for spending and secondary emphasis.
-- Large, high-contrast financial figures; compact labels; consistent 8dp spacing rhythm.
+- Reuse OmniPocket's existing web theme tokens from `theme.mjs`: light canvas `#F7F4EF`, text `#111111`, surface `#EFECE6`, evergreen accent `#3B6E52`, muted `#686962`, border `#C9C5BC`, and danger `#A33D32`.
+- Dark tokens are also defined in the shared web theme: background `#121414`, surface `#1C1F1F`, text `#ECEDED`, accent `#4E8F6C`, muted `#A5AAA6`, border `#414644`, and danger `#E07B70`.
+- Keep the warm danger colour semantic for spending/errors; do not use it as a general accent.
+- Mirror the shared `theme.tokens.json` 8dp baseline grid and Material typography scale for display, headline, title, body and label roles.
 - Rounded but not pill-shaped surfaces, clear section hierarchy, and a compact five-destination navigation.
 - Income and spending use consistent semantic colour and directional cues.
 - No decorative chart pretending to represent account history; historical charts will appear only when dated balance history is available.
@@ -16,11 +16,11 @@ The implementation follows Google's Material 3 / Material 3 Expressive guidance 
 - https://developer.android.com/develop/ui/compose/designsystems/material3
 - https://developer.android.com/develop/ui/compose/designsystems/material3
 
-Navigation glyphs are local Android vector drawables in a Material-style visual language. Google identifies Material Symbols as the current icon family and recommends downloading vector drawable XML for Android rather than depending on the older Compose Material Icons bundle:
+The current native navigation glyphs are bundled Android vector drawables in a Material-style visual language. Google identifies Material Symbols as the current icon family and recommends downloading vector drawable XML for Android rather than depending on the older Compose Material Icons bundle:
 - https://fonts.google.com/icons
 - https://github.com/google/material-design-icons
 
-The design references inform the visual system; the app's palette, layout, and screen composition remain OmniPocket-owned. Do not copy third-party app branding or proprietary screens.
+The Android palette and type scale are derived from OmniPocket's own `theme.mjs` and `theme.tokens.json` rather than an unrelated template. Material 3 Expressive and Google Material Symbols are the external implementation references. Do not copy third-party app branding or proprietary screens.
 
 ## Native wealth workspace delivered in this slice
 
