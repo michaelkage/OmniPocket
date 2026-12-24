@@ -192,7 +192,8 @@ class OmniPocketStorage {
       requests.settings = tx.objectStore(this.metaStoreName).get("settings");
       requests.stateVersion = tx.objectStore(this.metaStoreName).get("stateVersion");
       requests.schemaVersion = tx.objectStore(this.metaStoreName).get("schemaVersion");
-      const result = { records: {}, settings: null, version: null, schemaVersion: null };
+      requests.cleared = tx.objectStore(this.metaStoreName).get("cleared");
+      const result = { records: {}, settings: null, version: null, schemaVersion: null, cleared: false };
       for (const name of this.entityStoreNames) {
         requests[name].onsuccess = () => { result.records[name] = requests[name].result || []; };
         requests[name].onerror = () => reject(requests[name].error || new Error("Could not read normalized " + name + "."));
@@ -200,11 +201,18 @@ class OmniPocketStorage {
       requests.settings.onsuccess = () => { result.settings = requests.settings.result?.value || null; };
       requests.stateVersion.onsuccess = () => { result.version = requests.stateVersion.result?.value ?? null; };
       requests.schemaVersion.onsuccess = () => { result.schemaVersion = requests.schemaVersion.result?.value ?? null; };
+      requests.cleared.onsuccess = () => { result.cleared = requests.cleared.result?.value === true; };
       requests.settings.onerror = () => reject(requests.settings.error || new Error("Could not read OmniPocket settings."));
       requests.stateVersion.onerror = () => reject(requests.stateVersion.error || new Error("Could not read normalized storage version."));
       requests.schemaVersion.onerror = () => reject(requests.schemaVersion.error || new Error("Could not read application schema version."));
+      requests.cleared.onerror = () => reject(requests.cleared.error || new Error("Could not read ledger clear marker."));
       tx.oncomplete = () => {
         if (!result.version) {
+          resolve(null);
+          return;
+        }
+        if (result.cleared) {
+          this.cache = this._buildCache({}, {}, result.schemaVersion ?? 1, result.version);
           resolve(null);
           return;
         }
@@ -601,6 +609,7 @@ class OmniPocketStorage {
           meta.put({ key: "settings", value: settings });
         }
         meta.put({ key: "stateVersion", value: nextVersion });
+        meta.put({ key: "cleared", value: false });
         if (this.cache.meta.schemaVersion !== nextCache.meta.schemaVersion) {
           meta.put({ key: "schemaVersion", value: appSchemaVersion });
         }
@@ -697,6 +706,7 @@ class OmniPocketStorage {
         // Keep a version tombstone after clearing so an older open tab cannot
         // recreate the deleted ledger with a stale snapshot.
         meta.put({ key: "stateVersion", value: nextVersion });
+        meta.put({ key: "cleared", value: true });
       };
       versionRequest.onerror = () => reject(versionRequest.error || new Error("Could not verify ledger version before clearing."));
       tx.oncomplete = () => {
