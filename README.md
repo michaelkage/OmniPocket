@@ -67,3 +67,12 @@ The primary Services workspace puts payments, GTBank USSD shortcuts (data purcha
 ## Nigerian mobile services
 
 The native Android Services shortcuts support per-SIM handoff for airtime recharge, data-plan menus, airtime/data balance checks and sharing. The web Services workspace offers the same harmonised USSD starting codes where a phone dialer is available. Codes are based on the Nigerian Communications Commission's harmonised short-code publications: `*310#` airtime balance, `*311#` credit recharge, `*312#` data plan, `*321#` sharing, and `*323#` data-plan balance. Carrier menus, bundle catalogue, prices and final purchase confirmation remain with the mobile network. GTBank's separate `*737*4#` data-purchase route remains available as a distinct bank-funded option.
+
+
+## Personalised everyday-finance setup
+
+Native Setup starts by asking what the customer wants to do: banking/transfers, mobile data, airtime, bills/subscriptions, optional money tracking, and FX. Customers can select multiple purposes, banks and mobile operators. The choices are stored locally in Android DataStore. The preferred SIM can be selected separately, and the Services screen shows the selected banks' main USSD entry points.
+
+The initial Nigerian bank directory includes GTBank (*737#), Access (*901#), Zenith (*966#), UBA (*919#), FirstBank (*894#), Fidelity (*770#), Stanbic IBTC (*909#), Sterling (*822#), Wema (*945#), Union (*826#), Polaris (*833#), FCMB (*329#), Ecobank (*326#) and Keystone (*7111#). These are bank menu entry points, not universal deep links for every transaction type. The bank's own menu handles registration, authorization, fees and final confirmation. Customers should verify the code with their bank before use.
+
+Reference lists: [Pryme Nigerian bank USSD guide](https://www.mypryme.com/blog/ussd-codes-all-nigerian-banks-list), [AbokiCalculator bank code guide](https://abokicalculator.com/nigeria-bank-ussd-codes/), and [FirstBank ways to bank](https://www.firstbanknigeria.com/Switch_Issue1_2023.pdf).
