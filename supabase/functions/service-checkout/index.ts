@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json().catch(() => ({}));
     const db = admin();
-    if (body?.action === "webhook") {
+    if (req.headers.has("verif-hash")) {
       const secret = Deno.env.get("FLW_WEBHOOK_SECRET_HASH") || "";
       const supplied = req.headers.get("verif-hash") || "";
       if (!secret || !supplied || supplied.length !== secret.length || !crypto.subtle) return json({ error: "Invalid webhook signature." }, 401);
