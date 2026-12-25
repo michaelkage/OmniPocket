@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.dadpay.models.BankType
 import com.dadpay.models.Beneficiary
 import com.dadpay.models.SimInfo
+import com.dadpay.telecom.BankUssdDirectory
 import com.dadpay.ui.components.BackHeader
 import com.dadpay.ui.components.BigActionButton
 import com.dadpay.ui.components.BigOutlinedButton
@@ -53,6 +55,10 @@ fun SetupScreen(
     sims: List<SimInfo>,
     preferredSimId: Int?,
     beneficiaries: List<Beneficiary>,
+    selectedBankIds: Set<String>,
+    selectedPurposes: Set<String>,
+    selectedOperators: Set<String>,
+    onSaveSetupPreferences: (Set<String>, Set<String>, Set<String>) -> Unit,
     onBack: () -> Unit,
     onRequestPermissions: () -> Unit,
     onSelectSim: (Int) -> Unit,
@@ -63,6 +69,9 @@ fun SetupScreen(
     var newAccount by rememberSaveable { mutableStateOf("") }
     var newBank by rememberSaveable { mutableStateOf(BankType.GTBANK) }
     var pendingDelete by remember { mutableStateOf<Beneficiary?>(null) }
+    var banks by remember(selectedBankIds) { mutableStateOf(selectedBankIds) }
+    var purposes by remember(selectedPurposes) { mutableStateOf(selectedPurposes) }
+    var operators by remember(selectedOperators) { mutableStateOf(selectedOperators) }
 
     pendingDelete?.let { person ->
         AlertDialog(
@@ -97,7 +106,7 @@ fun SetupScreen(
     ) {
         BackHeader(title = "Setup", onBack = onBack)
         Text(
-            "Set up the phone once. Start with permissions, then choose the number registered with GTBank.",
+            "Tell OmniPocket what you want to do with money. Pick only the services and providers you use; you can change these choices later.",
             fontSize = 19.sp,
             color = DadPayCharcoal
         )
@@ -121,9 +130,61 @@ fun SetupScreen(
             }
         }
 
-        SetupSection(number = "2", title = "GTBANK PHONE LINE") {
+        SetupSection(number = "2", title = "WHAT WILL YOU USE OMNIPOCKET FOR?") {
+            listOf(
+                "banking" to "Banking and transfers",
+                "data" to "Buy mobile data",
+                "airtime" to "Recharge airtime",
+                "bills" to "Pay bills and subscriptions",
+                "tracking" to "Track spending, budgets and accounts",
+                "fx" to "Convert currencies"
+            ).forEach { (id, label) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = id in purposes, onCheckedChange = { checked ->
+                        purposes = if (checked) purposes + id else purposes - id
+                    })
+                    Text(label, fontSize = 18.sp)
+                }
+            }
+        }
+
+        if ("banking" in purposes) SetupSection(number = "3", title = "YOUR BANKS") {
+            Text("Choose every bank you use. OmniPocket opens that bank's own USSD menu; the bank handles authorization and confirmation.", fontSize = 17.sp)
+            BankUssdDirectory.banks.forEach { bank ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = bank.id in banks, onCheckedChange = { checked ->
+                        banks = if (checked) banks + bank.id else banks - bank.id
+                    })
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(bank.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(bank.menuCode, fontSize = 16.sp, color = DadPaySuccess)
+                    }
+                }
+            }
+        }
+
+        if ("data" in purposes || "airtime" in purposes) SetupSection(number = "4", title = "MOBILE NETWORKS") {
+            Text("Choose the mobile operators you use.", fontSize = 17.sp)
+            listOf("MTN", "Airtel", "Glo", "9mobile / T2").forEach { operator ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = operator in operators, onCheckedChange = { checked ->
+                        operators = if (checked) operators + operator else operators - operator
+                    })
+                    Text(operator, fontSize = 18.sp)
+                }
+            }
+        }
+
+        BigActionButton(
+            text = "SAVE MY SETUP",
+            onClick = { onSaveSetupPreferences(banks, purposes, operators) },
+            height = 76,
+            enabled = purposes.isNotEmpty() && ("banking" !in purposes || banks.isNotEmpty())
+        )
+
+        SetupSection(number = "5", title = "PREFERRED SIM FOR USSD") {
             Text(
-                "Choose the SIM that receives your GTBank alerts. OmniPocket will request that exact line when Android supports a reliable mapping.",
+                "Choose the SIM OmniPocket should prefer when opening a USSD session. You can change it at any time.",
                 fontSize = 18.sp
             )
             if (sims.isEmpty()) {
@@ -169,7 +230,7 @@ fun SetupScreen(
             }
         }
 
-        SetupSection(number = "3", title = "SAVED PEOPLE") {
+        SetupSection(number = "6", title = "SAVED PEOPLE") {
             Text(
                 "Save frequently used recipients here. Leaving a name blank is not allowed for saved people; one-time transfers can be made from Send Money.",
                 fontSize = 18.sp

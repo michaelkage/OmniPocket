@@ -145,6 +145,9 @@ private fun OmniPocketApp() {
 
     val beneficiaries by repository.beneficiaries.collectAsState(initial = emptyList())
     val preferredSimId by repository.preferredSimId.collectAsState(initial = null)
+    val selectedBankIds by repository.selectedBankIds.collectAsState(initial = setOf("gtbank"))
+    val selectedPurposes by repository.selectedPurposes.collectAsState(initial = emptySet())
+    val selectedOperators by repository.selectedOperators.collectAsState(initial = emptySet())
 
     var permissionRefresh by remember { mutableIntStateOf(0) }
     val callPermissionGranted = remember(permissionRefresh) {
@@ -409,6 +412,15 @@ private fun OmniPocketApp() {
         composable("beneficiaries") {
             BeneficiaryScreen(
                 beneficiaries = beneficiaries,
+                selectedBankIds = selectedBankIds,
+                selectedPurposes = selectedPurposes,
+                selectedOperators = selectedOperators,
+                onSaveSetupPreferences = { bankIds, purposes, operators ->
+                    scope.launch {
+                        repository.saveSetupPreferences(bankIds, purposes, operators)
+                        Toast.makeText(context, "Your OmniPocket services are configured.", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onBack = { navController.popBackStack() },
                 onNewRecipient = { navController.navigate("new-recipient") },
                 onSelect = { person ->
