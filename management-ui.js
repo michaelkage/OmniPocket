@@ -27,7 +27,8 @@
   const stat = (label,value) => '<div class="management-stat"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
   function renderBudgets(){
     const s=state(), list=$("budgetList"), summary=$("budgetSummary"); if(!list||!summary)return;
-    const rows=s.budgets.filter(b=>b.active!==false), spent=rows.reduce((n,b)=>n+budgetSpend(b),0), limit=rows.reduce((n,b)=>n+b.amount,0), over=rows.filter(b=>budgetSpend(b)>b.amount).length;
+    const rows=s.budgets.filter(b=>b.active!==false), over=rows.filter(b=>budgetSpend(b)>b.amount).length;
+    summary.innerHTML=stat("Active budgets",String(rows.length))+stat("Categories covered",String(new Set(rows.map(b=>b.category.toLowerCase())).size))+stat("Over limit",String(over));
     summary.innerHTML=stat("Active budgets",String(rows.length))+stat("Combined limits",money(limit,s.settings.baseCurrency))+stat("Over limit",String(over));
     list.innerHTML=rows.length?rows.map(b=>{
       const used=budgetSpend(b),pct=b.amount?Math.min(100,used/b.amount*100):0,account=accounts().find(a=>a.id===b.accountId);
@@ -36,11 +37,12 @@
   }
   function renderRecurring(){
     const s=state(), list=$("recurringList"), summary=$("recurringSummary");if(!list||!summary)return;
-    const rows=s.recurringPayments.filter(p=>p.active!==false), income=rows.filter(p=>p.type==="income").reduce((n,p)=>n+p.amount,0), expenses=rows.filter(p=>p.type==="expense").reduce((n,p)=>n+p.amount,0);
+    const rows=s.recurringPayments.slice(), active=rows.filter(p=>p.active!==false);
+    summary.innerHTML=stat("Active schedules",String(active.length))+stat("Income schedules",String(active.filter(p=>p.type==="income").length))+stat("Expense schedules",String(active.filter(p=>p.type==="expense").length));
     summary.innerHTML=stat("Active schedules",String(rows.length))+stat("Expected income",money(income,s.settings.baseCurrency))+stat("Expected expenses",money(expenses,s.settings.baseCurrency));
-    list.innerHTML=rows.length?rows.slice().sort((a,b)=>a.nextDate.localeCompare(b.nextDate)).map(p=>{
+    list.innerHTML=rows.length?rows.slice().sort((a,b)=>Number(a.active===false)-Number(b.active===false)||a.nextDate.localeCompare(b.nextDate)).map(p=>{
       const account=accounts().find(a=>a.id===p.accountId),kind=p.type==="income"?"Income":"Expense";
-      return '<article class="management-row"><div class="management-row-main"><strong>'+esc(p.name)+'</strong><small>'+kind+' · '+esc(p.cadence)+' · '+esc(account?.name||"Account not selected")+' · Next '+esc(p.nextDate)+'</small><small>'+esc(money(p.amount,p.currency))+(p.note?' · '+esc(p.note):'')+'</small></div><div class="management-row-actions"><button type="button" class="secondary" data-recurring-edit="'+esc(p.id)+'">Edit</button><button type="button" class="text-button" data-recurring-toggle="'+esc(p.id)+'">Pause</button><button type="button" class="text-button" data-recurring-delete="'+esc(p.id)+'">Delete</button></div></article>';
+      return '<article class="management-row"><div class="management-row-main"><strong>'+esc(p.name)+(p.active===false?' · Paused':'')+'</strong><small>'+kind+' · '+esc(p.cadence)+' · '+esc(account?.name||"Account not selected")+' · Next '+esc(p.nextDate)+'</small><small>'+esc(money(p.amount,p.currency))+(p.note?' · '+esc(p.note):'')+'</small></div><div class="management-row-actions"><button type="button" class="secondary" data-recurring-edit="'+esc(p.id)+'">Edit</button><button type="button" class="text-button" data-recurring-toggle="'+esc(p.id)+'">'+(p.active===false?"Resume":"Pause")+'</button><button type="button" class="text-button" data-recurring-delete="'+esc(p.id)+'">Delete</button></div></article>';
     }).join(""):'<div class="management-empty">No scheduled payments yet. Add salary, rent, subscriptions or bills to plan ahead.</div>';
   }
   function dialogForm(kind,item={}){
@@ -50,7 +52,7 @@
     d.querySelector("form").addEventListener("submit",e=>{
       e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget).entries()),amount=Number(data.amount);
       if(!Number.isFinite(amount)||amount<=0)return;
-      if(recurring){const value={id:item.id||uid(),name:data.name.trim(),type:data.type,amount,currency:data.currency,accountId:data.accountId||null,cadence:data.cadence,nextDate:data.nextDate,active:true,note:data.note||"",createdAt:item.createdAt||Date.now()};const i=state().recurringPayments.findIndex(x=>x.id===value.id);if(i>=0)state().recurringPayments[i]=value;else state().recurringPayments.push(value);}
+      if(recurring){const value={id:item.id||uid(),name:data.name.trim(),type:data.type,amount,currency:data.currency,accountId:data.accountId||null,cadence:data.cadence,nextDate:data.nextDate,active:item.active!==false,note:data.note||"",createdAt:item.createdAt||Date.now()};const i=state().recurringPayments.findIndex(x=>x.id===value.id);if(i>=0)state().recurringPayments[i]=value;else state().recurringPayments.push(value);}
       else{const value={id:item.id||uid(),category:data.name.trim(),amount,currency:data.currency,period:data.period,accountId:data.accountId||null,active:true,createdAt:item.createdAt||Date.now()};const i=state().budgets.findIndex(x=>x.id===value.id);if(i>=0)state().budgets[i]=value;else state().budgets.push(value);}
       window.saveState();d.close();renderAll();
     });
@@ -63,7 +65,7 @@
       const editBudget=e.target.closest("[data-budget-edit]");if(editBudget){const item=state().budgets.find(x=>x.id===editBudget.dataset.budgetEdit);if(item)dialogForm("budget",item);return;}
       const delBudget=e.target.closest("[data-budget-delete]");if(delBudget&&confirm("Delete this budget?")){state().budgets=state().budgets.filter(x=>x.id!==delBudget.dataset.budgetDelete);window.saveState();renderBudgets();return;}
       const edit=e.target.closest("[data-recurring-edit]");if(edit){const item=state().recurringPayments.find(x=>x.id===edit.dataset.recurringEdit);if(item)dialogForm("recurring",item);return;}
-      const toggle=e.target.closest("[data-recurring-toggle]");if(toggle){const item=state().recurringPayments.find(x=>x.id===toggle.dataset.recurringToggle);if(item){item.active=false;window.saveState();renderRecurring();}return;}
+      const toggle=e.target.closest("[data-recurring-toggle]");if(toggle){const item=state().recurringPayments.find(x=>x.id===toggle.dataset.recurringToggle);if(item){item.active=item.active===false;window.saveState();renderRecurring();}return;}
       const del=e.target.closest("[data-recurring-delete]");if(del&&confirm("Delete this schedule?")){state().recurringPayments=state().recurringPayments.filter(x=>x.id!==del.dataset.recurringDelete);window.saveState();renderRecurring();}
     });
   }

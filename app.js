@@ -229,7 +229,7 @@ function migrateState(raw) {
     currency: CURRENCIES.includes(item.currency) ? item.currency : next.settings.baseCurrency,
     accountId: item.accountId && next.accounts.some(account => account.id === item.accountId) ? item.accountId : null,
     cadence: ["weekly","biweekly","monthly","quarterly","yearly"].includes(item.cadence) ? item.cadence : "monthly",
-    nextDate: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.nextDate || "")) ? String(item.nextDate) : today(),
+    nextDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.nextDate || "")) ? String(item.nextDate) : today(),
     active: item.active !== false,
     note: String(item.note || "").slice(0, 500),
     createdAt: Number(item.createdAt) || Date.now()
