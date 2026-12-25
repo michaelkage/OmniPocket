@@ -156,6 +156,16 @@
     sendChat("Based only on my shared aggregate summary, give me three practical spending or cash-flow suggestions. Separate observations from suggestions. Do not recommend specific investments.");
   });
   $("omniAiClearChat").addEventListener("click",()=>{conversation=[];$("omniAiChatLog").innerHTML="";appendMessage("assistant","Conversation cleared. What would you like to work on?");setStatus("omniAiChatStatus","Conversation cleared from memory.");});
+  let contextWasEnabled=false;
+  $("omniAiContextConsent").addEventListener("change",()=>{
+    const enabled=$("omniAiContextConsent").checked;
+    if(contextWasEnabled&&!enabled){
+      conversation=[];$("omniAiChatLog").innerHTML="";
+      appendMessage("assistant","I've cleared this local conversation. Future requests will not include your financial summary.");
+      setStatus("omniAiChatStatus","Local conversation cleared. Data already sent to your AI provider may remain subject to that provider's retention policy.");
+    } else if(enabled) setStatus("omniAiChatStatus","Financial summary permission enabled. The aggregate summary is sent with your next request.");
+    contextWasEnabled=enabled;
+  });
   $("omniAiParse").addEventListener("click",async()=>{
     const prompt=$("omniAiPrompt").value.trim();if(!prompt)return setStatus("omniAiStatus","Describe the transaction first.",true);
     busy=true;updateConnection();setStatus("omniAiStatus","Creating a transaction draft…");

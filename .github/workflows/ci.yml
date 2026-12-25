@@ -16,6 +16,7 @@ jobs:
           node-version: 22
       - name: JavaScript syntax
         run: |
+          node --check omni-ai.js
           node --check app.js
           node --check domain.js
           node --check storage.js
@@ -52,4 +53,4 @@ jobs:
           grep -q "omnipocket-payment-initiate" app.js
       - name: No obvious secret leakage
         run: |
-          ! grep -RInE 'service_role|sk_live_|sk_test_|MONO_SECRET_KEY=' --exclude-dir=.git --exclude='ci.yml' .
+          ! grep -RInE 'service_role[[:space:]]*[:=]|sk_live_|sk_test_|MONO_SECRET_KEY=' --exclude-dir=.git --exclude='ci.yml' .

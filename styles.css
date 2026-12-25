@@ -2343,3 +2343,5 @@ body{background:var(--md-sys-color-background)}
 .omni-ai-chat-actions button{font-size:12px}
 .omni-ai-chat-form button:disabled,.omni-ai-chat-actions button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:480px){.omni-ai-chat-form{grid-template-columns:1fr}.omni-ai-chat-form button{justify-self:end}}
+
+@media(max-width:520px){.bottom-nav{padding-left:4px;padding-right:4px}.nav-item{min-width:0;flex:1;font-size:17px}.nav-item span{font-size:9px}}
