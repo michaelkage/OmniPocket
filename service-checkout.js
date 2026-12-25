@@ -1,7 +1,7 @@
 
 (function(){
   const $ = id => document.getElementById(id);
-  const state = { kind: "data", catalog: null, currentOrder: null, loading: false };
+  const state = { kind: "data", catalog: null, currentOrder: null, lastPayment: null, loading: false };
   const statusLabels = {
     awaiting_payment: "Awaiting payment",
     paid: "Payment verified · preparing your top-up",
@@ -99,17 +99,32 @@
     const message=(statusLabels[order.status]||order.status)+" · "+(order.productName||"Service")+" · "+order.phone+" · "+amount+" · Ref "+order.txRef;
     say(message,order.status==="completed"?"success":order.status==="failed"?"warning":"neutral");
   }
+  async function checkLastPayment() {
+    if(!state.lastPayment)return;
+    const button=$("serviceCheckStatus");
+    if(button)button.disabled=true;
+    say("Checking payment and provider delivery status…");
+    try{
+      const result=await window.supabaseFunction("service-checkout",{action:"verify",txRef:state.lastPayment.txRef,transactionId:state.lastPayment.txId});
+      renderOrder(result.order);
+      if(["completed","failed"].includes(result.order.status)){
+        if(button)button.hidden=true;
+        history.replaceState({},document.title,location.pathname+location.hash);
+      }else if(button){button.hidden=false;button.disabled=false;}
+    }catch(error){
+      say(error?.message||"Status check did not finish. Do not pay again; retry the status check.","warning");
+      if(button){button.hidden=false;button.disabled=false;}
+    }
+  }
   async function verifyReturn() {
     const params=new URLSearchParams(location.search),txRef=params.get("service_tx_ref"),txId=params.get("transaction_id"),paymentStatus=params.get("status");
     if(!txRef)return;
-    history.replaceState({},document.title,location.pathname+location.hash);
     navigateServices();
-    if(paymentStatus!=="successful"||!txId){say("Payment was not completed. No top-up was submitted. You can start again when ready.","warning");return;}
-    say("Payment received. Verifying it securely before sending your top-up…");
-    try{
-      const result=await window.supabaseFunction("service-checkout",{action:"verify",txRef,transactionId:txId});
-      renderOrder(result.order);
-    }catch(error){say(error?.message||"Payment verification is pending. Do not pay again; check the order status or contact support.","warning");}
+    if(paymentStatus!=="successful"||!txId){history.replaceState({},document.title,location.pathname+location.hash);say("Payment was not completed. No top-up was submitted. You can start again when ready.","warning");return;}
+    state.lastPayment={txRef,txId};
+    const button=$("serviceCheckStatus");
+    if(button)button.hidden=false;
+    await checkLastPayment();
   }
   function navigateServices(){document.querySelectorAll(".page-view").forEach(v=>v.hidden=v.id!=="pageServices");document.querySelectorAll(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page==="Services"));}
   window.openServiceCheckout=function(kind){if(!$("serviceCheckoutForm"))return;setKind(kind);if(kind==="data")loadCatalog();$("serviceCheckoutSection")?.scrollIntoView({behavior:"smooth",block:"start"});};
@@ -117,6 +132,7 @@
     $("servicePurchaseKind")?.addEventListener("change",e=>{setKind(e.target.value);if(e.target.value==="data")loadCatalog();});
     $("servicePurchaseNetwork")?.addEventListener("change",()=>{if($("servicePurchaseKind").value==="data")loadCatalog();else{state.catalog=null;quote("Airtime amount will be checked against the provider before checkout.");}});
     $("serviceLoadBundles")?.addEventListener("click",loadCatalog);
+    $("serviceCheckStatus")?.addEventListener("click",checkLastPayment);
     $("servicePurchaseBundle")?.addEventListener("change",()=>{const option=$("servicePurchaseBundle").selectedOptions[0];if(option?.dataset.amount)quote("Current provider price: "+new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(option.dataset.amount))+". Price is checked again before checkout.");busy(false);});
     $("servicePurchaseAmount")?.addEventListener("input",()=>busy(false));
     $("serviceCheckoutForm")?.addEventListener("submit",createCheckout);

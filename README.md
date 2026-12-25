@@ -76,3 +76,8 @@ Native Setup starts by asking what the customer wants to do: banking/transfers, 
 The initial Nigerian bank directory includes GTBank (*737#), Access (*901#), Zenith (*966#), UBA (*919#), FirstBank (*894#), Fidelity (*770#), Stanbic IBTC (*909#), Sterling (*822#), Wema (*945#), Union (*826#), Polaris (*833#), FCMB (*329#), Ecobank (*326#) and Keystone (*7111#). These are bank menu entry points, not universal deep links for every transaction type. The bank's own menu handles registration, authorization, fees and final confirmation. Customers should verify the code with their bank before use.
 
 Reference lists: [Pryme Nigerian bank USSD guide](https://www.mypryme.com/blog/ussd-codes-all-nigerian-banks-list), [AbokiCalculator bank code guide](https://abokicalculator.com/nigeria-bank-ussd-codes/), and [FirstBank ways to bank](https://www.firstbanknigeria.com/Switch_Issue1_2023.pdf).
+
+
+## Direct airtime and data checkout
+
+The Services workspace includes a provider-backed checkout UI for airtime and mobile data. The server-side Supabase function integrates Flutterwave hosted payment and VTpass catalogue, fulfilment and status requery. Payment must be verified server-side before VTpass is called. Ambiguous provider outcomes are reconciled with the original request ID and are never blindly resubmitted. See docs/SERVICE-CHECKOUT.md for required secrets, webhook setup, sandbox testing and go-live controls. Provider credentials and a configured merchant funding/payment path are required before live purchases can be enabled.

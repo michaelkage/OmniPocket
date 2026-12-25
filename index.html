@@ -270,7 +270,7 @@
     <label id="servicePurchaseBundleWrap">Choose data bundle<select id="servicePurchaseBundle" name="variationCode" required disabled><option value="">Load bundles first</option></select></label>
     <div class="service-checkout-quote" id="servicePurchaseQuote" aria-live="polite">Select a network to load the current provider catalogue.</div>
     <div class="service-checkout-status" id="servicePurchaseStatus" role="status" aria-live="polite">Secure checkout is available when OmniPocket's payment and VTpass provider credentials are configured.</div>
-    <div class="service-checkout-actions"><button type="button" class="secondary" id="serviceLoadBundles">Load current bundles</button><button type="submit" class="primary" id="servicePurchaseSubmit" disabled>Continue to secure payment</button></div>
+    <div class="service-checkout-actions"><button type="button" class="secondary" id="serviceCheckStatus" hidden>Check top-up status</button><button type="button" class="secondary" id="serviceLoadBundles">Load current bundles</button><button type="submit" class="primary" id="servicePurchaseSubmit" disabled>Continue to secure payment</button></div>
     <p class="page-footnote">The payment is verified server-side before the airtime/data request is sent to the network provider. A pending or uncertain provider response is reconciled using the same reference; OmniPocket will not blindly resend a top-up.</p>
   </form>
 </div>
