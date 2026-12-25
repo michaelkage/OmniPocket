@@ -1,7 +1,7 @@
 /* OmniPocket — V1 financial domain + UI engine */
 const STORAGE_KEY = "omnipocket.v1";
 const storage = new OmniPocketStorage({ dbName: "omnipocket", storeName: "state", legacyKey: STORAGE_KEY });
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 const CURRENCIES = ["NGN", "USD", "GBP", "EUR"];
 const ACCOUNT_TYPES = ["bank", "cash", "wallet", "locked"];
 const TX_TYPES = ["income", "expense", "transfer", "withdrawal", "adjustment"];
@@ -192,6 +192,8 @@ function migrateState(raw) {
     note: String(t.note || ""),
     linkedGoalIds: Array.isArray(t.linkedGoalIds) ? t.linkedGoalIds : [],
     provenance: t.provenance && typeof t.provenance === "object" ? t.provenance : null,
+    recurringPaymentId: t.recurringPaymentId ? String(t.recurringPaymentId) : null,
+    recurringOccurrenceDate: /^\d{4}-\d{2}-\d{2}$/.test(String(t.recurringOccurrenceDate || "")) ? String(t.recurringOccurrenceDate) : null,
     external: t.external && typeof t.external === "object" ? {
       provider: t.external.provider || null,
       providerTransactionId: t.external.providerTransactionId || null,
@@ -229,6 +231,9 @@ function migrateState(raw) {
     currency: CURRENCIES.includes(item.currency) ? item.currency : next.settings.baseCurrency,
     accountId: item.accountId && next.accounts.some(account => account.id === item.accountId) ? item.accountId : null,
     cadence: ["weekly","biweekly","monthly","quarterly","yearly"].includes(item.cadence) ? item.cadence : "monthly",
+    category: String(item.category || item.name || "Recurring").trim().slice(0, 80),
+    lastRecordedDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.lastRecordedDate || "")) ? String(item.lastRecordedDate) : null,
+    lastTransactionId: item.lastTransactionId ? String(item.lastTransactionId) : null,
     nextDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.nextDate || "")) ? String(item.nextDate) : today(),
     active: item.active !== false,
     note: String(item.note || "").slice(0, 500),
@@ -1799,6 +1804,8 @@ function addTransaction(input) {
     handlingConfidence: Number.isFinite(Number(input.handlingConfidence)) ? Number(input.handlingConfidence) : null,
     handlingReason: input.handlingReason || "",
     note: input.note || "",
+    recurringPaymentId: input.recurringPaymentId ? String(input.recurringPaymentId) : null,
+    recurringOccurrenceDate: input.recurringOccurrenceDate || null,
     adjustmentSign: input.adjustmentSign === -1 ? -1 : 1,
     linkedGoalIds: Array.isArray(input.linkedGoalIds) ? [...new Set(input.linkedGoalIds)] : [],
     external: input.external && typeof input.external === 'object' ? {

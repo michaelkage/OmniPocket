@@ -274,6 +274,35 @@
     return result;
   }
 
+
+  function budgetPeriodStart(period = "monthly", asOf = new Date()) {
+    const date = new Date(asOf); date.setHours(0,0,0,0);
+    if (period === "weekly") date.setDate(date.getDate() - ((date.getDay()+6)%7));
+    else if (period === "quarterly") date.setMonth(Math.floor(date.getMonth()/3)*3,1);
+    else if (period === "yearly") date.setMonth(0,1);
+    else date.setDate(1);
+    return dateKey(date);
+  }
+  function budgetUsage(state,budget,asOf=new Date()) {
+    if(!budget)return {spent:0,limit:0,remaining:0,percent:0,over:false,periodStart:"",periodEnd:dateKey(new Date(asOf))};
+    const start=budgetPeriodStart(budget.period,asOf),end=dateKey(new Date(asOf)),currency=budget.currency||state.settings?.baseCurrency;
+    const category=String(budget.category||"").trim().toLowerCase();
+    const spent=(state.transactions||[]).filter(tx=>tx.type==="expense"&&isFinanciallyEffective(tx)&&String(tx.date||"")>=start&&String(tx.date||"")<=end&&String(tx.category||"").trim().toLowerCase()===category&&(!budget.accountId||tx.sourceAccountId===budget.accountId))
+      .reduce((sum,tx)=>sum+convert(state,Math.abs(Number(tx.amount)||0),tx.currency||currency,currency,tx.fxRate),0);
+    const limit=Math.max(0,Number(budget.amount)||0);
+    return {spent,limit,remaining:Math.max(0,limit-spent),percent:limit>0?spent/limit*100:0,over:spent>limit,periodStart:start,periodEnd:end};
+  }
+  function nextRecurringDate(value,cadence) {
+    const m=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;
+    const y=Number(m[1]),month=Number(m[2])-1,day=Number(m[3]),d=new Date(y,month,day);
+    if(d.getFullYear()!==y||d.getMonth()!==month||d.getDate()!==day)return null;
+    const days=cadence==="weekly"?7:cadence==="biweekly"?14:0;
+    if(days){d.setDate(d.getDate()+days);return dateKey(d);}
+    const months=cadence==="quarterly"?3:cadence==="yearly"?12:cadence==="monthly"?1:0;if(!months)return null;
+    const target=month+months,ty=y+Math.floor(target/12),tm=target%12,last=new Date(ty,tm+1,0).getDate();
+    return dateKey(new Date(ty,tm,Math.min(day,last)));
+  }
+
   // Learn merchant-specific categories only from transactions explicitly corrected by the user.
   // A single correction can help future repeats; generic narration words are ignored.
   function learnedCategorySuggestion(transactions = [], input = {}) {
@@ -862,7 +891,7 @@
   }
 
   window.OmniPocketEngine = {
-    DAY, rate, convert, fxFreshness, valuationCoverage, reconcileAccount, balancesAt, netWorth, goalProgress,
+    DAY, rate, convert, fxFreshness, valuationCoverage, reconcileAccount, balancesAt, netWorth, goalProgress, budgetPeriodStart, budgetUsage, nextRecurringDate,
     spendingSummary, flowSummary, recurringExpenses, unusualSpending, learnedCategorySuggestion, financialRunway, monthEndForecast, goalProjection, goalContributionHistory, snapshot,
     recordDailySnapshot, historicalNetWorth, fxHistory, recordFxSnapshot, wealthChange, wealthMovementBreakdown,
     relatedAccounts, relatedGoals, relatedTransactions, accountExposure,

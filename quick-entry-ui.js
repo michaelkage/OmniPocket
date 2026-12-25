@@ -13,6 +13,13 @@ function populateAccounts() {
   syncTransferFields();
 }
 
+function populateQuickCategories() {
+  const list=$("quickCategoryOptions");if(!list)return;
+  const defaults=["Food","Groceries","Transport","Fuel","Utilities","Housing","Rent","Shopping","Health","Education","Entertainment","Salary","Freelance","Business","Investment","Other"];
+  const observed=state.transactions.map(tx=>String(tx.category||"").trim()).filter(Boolean);
+  list.innerHTML=[...new Set([...defaults,...observed])].sort((a,b)=>a.localeCompare(b)).map(value=>'<option value="'+escapeHtml(value)+'"></option>').join("");
+}
+
 function openQuick(type) {
   quickType = type;
   const titles = {
@@ -23,7 +30,8 @@ function openQuick(type) {
     adjustment: "Reconcile balance"
   };
   $("quickTitle").textContent = titles[type] || "Quick entry";
-  $("quickCategoryWrap").style.display = type === "expense" ? "grid" : "none";
+  $("quickCategoryWrap").style.display = type === "expense" || type === "income" ? "grid" : "none";
+  if ($("quickCategoryLabel")) $("quickCategoryLabel").textContent = type === "income" ? "Income category" : "Expense category";
   $("quickDestinationWrap").style.display = type === "transfer" || type === "withdrawal" ? "grid" : "none";
   $("quickReceivedWrap").style.display = type === "transfer" ? "grid" : "none";
   $("quickFxWrap").style.display = type === "transfer" ? "grid" : "none";
@@ -31,6 +39,8 @@ function openQuick(type) {
   populateTransactionGoals("quickTxGoals");
   populateAccounts();
   $("quickDate").value = today();
+  if ($("quickCategory")) $("quickCategory").value = type === "income" ? "Salary" : "Food";
+  populateQuickCategories();
   $("quickDialog").showModal();
 }
 
@@ -115,7 +125,7 @@ function handleQuickSubmit(event) {
         sourceAccountId: source.id,
         amount,
         currency: source.currency,
-        category: type === "expense" ? $("quickCategory").value : "Money added",
+        category: $("quickCategory").value.trim() || (type === "income" ? "Income" : "Other"),
         note,
         date,
         status,

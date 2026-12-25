@@ -360,11 +360,11 @@
       </div>
       <div id="pageActivity" class="page-view" hidden>
           <section class="surface page-card">
-            <div class="widget-head">
-              <span class="eyebrow">MONEY FLOW</span>
-              <h1>Activity</h1>
-              <div class="muted">A ledger of recorded movements, including imported activity waiting for review.</div>
+            <div class="activity-page-head">
+              <div class="widget-head"><span class="eyebrow">MONEY FLOW</span><h1>Activity</h1><div class="muted">Every recorded movement, statement import and item waiting for review.</div></div>
+              <div class="activity-actions"><button type="button" class="primary" id="activityAddExpense"><span class="material-symbols-outlined">add</span> Add expense</button><button type="button" class="secondary" id="activityAddIncome"><span class="material-symbols-outlined">south_west</span> Add income</button><button type="button" class="secondary" id="activityAddTransfer"><span class="material-symbols-outlined">swap_horiz</span> Transfer</button></div>
             </div>
+            <div id="activitySummary" class="activity-summary"></div>
           <div class="activity-filter">
             <input id="activitySearch" type="search" placeholder="Search merchant, reference, note, amount…" aria-label="Search transactions by merchant, reference, category, note, amount, date or account" autocomplete="off" spellcheck="false">
             <div class="activity-filter-grid">
@@ -378,6 +378,7 @@
               <label class="activity-date-filter">From <input id="activityFromDate" type="date" aria-label="Activity from date"></label>
               <label class="activity-date-filter">To <input id="activityToDate" type="date" aria-label="Activity to date"></label>
             </div>
+            <div class="activity-filter-actions"><button type="button" class="text-button" id="activityClearFilters">Clear filters</button><button type="button" class="secondary" id="activityExportCsv"><span class="material-symbols-outlined">download</span> Export CSV</button></div>
           </div>
           <div id="activityReviewQueue" class="review-queue" hidden></div>
           <div id="activityFullList" class="stack"></div>
@@ -387,10 +388,10 @@
         <section class="page-card">
           <div class="page-heading"><div><span class="eyebrow">YOUR MONEY, BY DATE</span><h1>Calendar</h1><p class="page-intro">Recorded activity and estimated recurring patterns, kept clearly separate.</p></div></div>
           <div class="calendar-toolbar"><button type="button" class="secondary" id="calendarPrev" aria-label="Previous month"><span class="material-symbols-outlined">chevron_left</span></button><strong id="calendarMonthLabel"></strong><button type="button" class="secondary" id="calendarNext" aria-label="Next month"><span class="material-symbols-outlined">chevron_right</span></button><button type="button" class="text-button" id="calendarToday">Today</button></div>
-          <div class="calendar-legend"><span><i class="legend-dot actual"></i> Recorded</span><span><i class="legend-dot estimate"></i> Estimated recurring</span></div>
+          <div class="calendar-legend"><span><i class="legend-dot actual"></i> Recorded</span><span><i class="legend-dot scheduled"></i> Scheduled</span><span><i class="legend-dot estimate"></i> Estimated pattern</span></div>
           <div id="calendarGrid" class="calendar-grid"></div>
           <div class="calendar-agenda"><div class="section-heading"><h2>Selected day</h2><span id="calendarSelectedLabel" class="muted"></span></div><div id="calendarAgenda" class="stack"></div></div>
-          <p class="page-footnote">Recurring items are inferred from past transactions. They are estimates, not confirmed bills or scheduled payments.</p>
+          <p class="page-footnote">Scheduled items are plans you created; estimated patterns are inferred from history. Neither moves money automatically.</p>
         </section>
       </div>
       <div id="pageInsights" class="page-view" hidden>
@@ -769,7 +770,7 @@
 <div id="quickDestinationWrap"><label>Destination<select id="quickDestination"></select></label></div>
 <div id="quickReceivedWrap"><label><span id="quickReceivedLabel">Received</span><input id="quickReceivedAmount" type="number" min="0" step="0.01"></label><label>Received currency<select id="quickReceivedCurrency"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label></div>
 <div id="quickFxWrap"><label>Actual FX rate <span class="muted">(optional)</span><input id="quickFxRate" type="number" min="0" step="0.000001"></label></div>
-<div id="quickCategoryWrap"><label>Category<select id="quickCategory"><option>Food</option><option>Transport</option><option>Utilities</option><option>Shopping</option><option>Other</option></select></label></div>
+<div id="quickCategoryWrap"><label><span id="quickCategoryLabel">Category</span><input id="quickCategory" list="quickCategoryOptions" maxlength="80" required placeholder="e.g. Groceries, Salary, Fuel"><datalist id="quickCategoryOptions"><option value="Food"></option><option value="Transport"></option><option value="Utilities"></option><option value="Shopping"></option><option value="Housing"></option><option value="Health"></option><option value="Salary"></option><option value="Other"></option></datalist></label></div>
 <div id="quickStatusWrap"><label>Status<select id="quickStatus"><option value="recorded">Recorded</option><option value="needs_review">Handle later</option></select></label></div>
 <label>Date<input id="quickDate" type="date" required></label>
 <label>Note <span class="muted">(optional)</span><input id="quickNote" maxlength="120" placeholder="What was this?"></label>
