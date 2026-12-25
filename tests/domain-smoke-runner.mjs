@@ -52,4 +52,27 @@ assert.equal(E.goalContributionHistory(fxGoalState, sourceOnlyGoal)[0].value, -1
 assert.equal(E.goalContributionHistory(fxGoalState, destinationOnlyGoal)[0].value, 0.9);
 
 assert.equal(E.recordDailySnapshot(state, new Date("2026-09-25T12:00:00Z")).value, 900);
+
+const budgetFixture = {
+  settings: { baseCurrency: "NGN", fx: { rates: { NGN: { NGN: 1, USD: 1 / 1500 }, USD: { NGN: 1500, USD: 1 } } } },
+  accounts: [{ id: "cash", currency: "NGN", openingBalance: 0, balance: 0 }],
+  transactions: [
+    { id: "rent", type: "expense", status: "recorded", bankStatus: "posted", date: "2026-09-12", sourceAccountId: "cash", amount: 100, currency: "USD", category: "Rent" },
+    { id: "review", type: "expense", status: "needs_review", date: "2026-09-13", sourceAccountId: "cash", amount: 500, currency: "NGN", category: "Rent" },
+    { id: "pending", type: "expense", status: "recorded", bankStatus: "pending", date: "2026-09-14", sourceAccountId: "cash", amount: 300, currency: "NGN", category: "Rent" },
+    { id: "food", type: "expense", status: "recorded", bankStatus: "posted", date: "2026-09-14", sourceAccountId: "cash", amount: 200, currency: "NGN", category: "Food" }
+  ]
+};
+const budgetResult = E.budgetUsage(budgetFixture, { category: "Rent", amount: 100000, currency: "NGN", period: "monthly" }, new Date(2026, 8, 20));
+assert.equal(budgetResult.spent, 150000, "budget usage converts currencies and excludes review/pending activity");
+assert.equal(budgetResult.over, true);
+assert.equal(budgetResult.periodStart, "2026-09-01");
+assert.equal(E.budgetPeriodStart("weekly", new Date(2026, 8, 20)), "2026-09-14");
+assert.equal(E.budgetPeriodStart("quarterly", new Date(2026, 8, 20)), "2026-07-01");
+assert.equal(E.budgetPeriodStart("yearly", new Date(2026, 8, 20)), "2026-01-01");
+assert.equal(E.nextRecurringDate("2026-01-31", "monthly"), "2026-02-28");
+assert.equal(E.nextRecurringDate("2028-02-29", "yearly"), "2029-02-28");
+assert.equal(E.nextRecurringDate("2026-12-25", "weekly"), "2027-01-01");
+assert.equal(E.nextRecurringDate("2026-01-01", "biweekly"), "2026-01-15");
+
 console.log("OmniPocket domain smoke tests passed");

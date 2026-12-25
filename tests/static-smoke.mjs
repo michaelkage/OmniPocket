@@ -3,7 +3,7 @@ import fs from "node:fs";
 
 const files = [
   "index.html", "styles.css", "sw.js", "manifest.webmanifest", "favicon.svg", "_build.js",
-  "app.js", "domain.js", "storage.js", "bus.js", "bank-core.js", "architecture.js",
+  "app.js", "management-ui.js", "domain.js", "storage.js", "bus.js", "bank-core.js", "architecture.js",
   "diagnostics.js", "v1-completion.js", "production-hardening.js", "financial-services.js",
   "supabase-client.js",
   "bank-connection.js",
@@ -24,7 +24,11 @@ const build = fs.readFileSync("_build.js", "utf8");
 for (const marker of ["supabase-js", "bank-core.js", "architecture.js", "diagnostics.js"]) {
   assert(html.includes(marker), `Missing integration marker: ${marker}`);
 }
-const allApp = [app, fs.readFileSync("bank-connection.js", "utf8"), fs.readFileSync("bank-sync-ui.js", "utf8"), fs.readFileSync("payments-ui.js", "utf8"), fs.readFileSync("quick-entry-ui.js", "utf8"), fs.readFileSync("transfer-helpers.js", "utf8"), fs.readFileSync("goals-ui.js", "utf8"), fs.readFileSync("accounts-ui.js", "utf8"), fs.readFileSync("importer.js", "utf8")].join("\n");
+const management = fs.readFileSync("management-ui.js", "utf8");
+assert(management.includes("function recordAsPaid"), "recurring schedules must support deliberate ledger recording");
+assert(management.includes("engine().budgetUsage"), "budget UI must use the canonical financial budget calculation");
+assert(management.includes("recurringOccurrenceDate"), "recurring ledger writes must be idempotent by occurrence");
+const allApp = [app, management, fs.readFileSync("bank-connection.js", "utf8"), fs.readFileSync("bank-sync-ui.js", "utf8"), fs.readFileSync("payments-ui.js", "utf8"), fs.readFileSync("quick-entry-ui.js", "utf8"), fs.readFileSync("transfer-helpers.js", "utf8"), fs.readFileSync("goals-ui.js", "utf8"), fs.readFileSync("accounts-ui.js", "utf8"), fs.readFileSync("importer.js", "utf8")].join("\n");
 for (const marker of ["mono-exchange-token", "mono-account-sync", "omnipocket-payment-initiate"]) {
   assert(allApp.includes(marker), `Missing app integration marker: ${marker}`);
 }
@@ -53,7 +57,7 @@ assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(client + app), "Supabase URL m
 // otherwise the PWA serves index.html in place of the missing JS when offline.
 const sw = fs.readFileSync("sw.js", "utf8");
 assert(/const CACHE="omnipocket-shell-v\d+"/.test(sw), "service worker must version its shell cache");
-assert(sw.includes('const CACHE="omnipocket-shell-v20"'), "shell cache must be bumped when the app shell changes");
+assert(sw.includes('const CACHE="omnipocket-shell-v21"'), "shell cache must be bumped when the app shell changes");
 const cacheLine = sw.split("\n").find(line => line.includes("const ASSETS="));
 assert(cacheLine, "sw.js must declare an ASSETS list");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {

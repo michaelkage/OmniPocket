@@ -1552,6 +1552,8 @@ function renderCalendarPage() {
   $("calendarMonthLabel").textContent=monthLabel;
   const actual=new Map();
   (state.transactions||[]).forEach(t=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date||"")))return;const list=actual.get(t.date)||[];list.push(t);actual.set(t.date,list);});
+  const scheduled=new Map();
+  (state.recurringPayments||[]).filter(p=>p.active!==false).forEach(p=>{let cursor=String(p.nextDate||""),guard=0;while(cursor&&cursor.slice(0,7)===key(new Date(year,month,1)).slice(0,7)&&guard++<24){const items=scheduled.get(cursor)||[];items.push(p);scheduled.set(cursor,items);cursor=OmniPocketEngine.nextRecurringDate(cursor,p.cadence);}});
   const estimated=new Map();
   (window.OmniPocketEngine?.recurringExpenses?.(state,new Date(year,month+1,0))||[]).forEach(p=>{
     const next=new Date(p.nextDate+"T12:00:00"); let guard=0;
@@ -1559,17 +1561,19 @@ function renderCalendarPage() {
   });
   const weekdays=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   grid.innerHTML=weekdays.map(d=>'<div class="calendar-weekday">'+d+'</div>').join("");
-  for(let i=0;i<42;i++){const date=new Date(start);date.setDate(start.getDate()+i);const k=key(date),inMonth=date.getMonth()===month,txs=actual.get(k)||[],est=estimated.get(k)||[];grid.insertAdjacentHTML("beforeend",'<button type="button" class="calendar-day '+(!inMonth?"outside ":"")+(k===calendarSelectedDate?"selected ":"")+(k===new Date().toISOString().slice(0,10)?"today":"")+'" data-calendar-date="'+k+'"><span>'+date.getDate()+'</span><small>'+((txs.length||est.length)?(txs.length?'<i class="legend-dot actual"></i>':'')+(est.length?'<i class="legend-dot estimate"></i>':''):'')+'</small></button>');}
+  for(let i=0;i<42;i++){const date=new Date(start);date.setDate(start.getDate()+i);const k=key(date),inMonth=date.getMonth()===month,txs=actual.get(k)||[],plans=scheduled.get(k)||[],est=estimated.get(k)||[];grid.insertAdjacentHTML("beforeend",'<button type="button" class="calendar-day '+(!inMonth?"outside ":"")+(k===calendarSelectedDate?"selected ":"")+(k===new Date().toISOString().slice(0,10)?"today":"")+'" data-calendar-date="'+k+'"><span>'+date.getDate()+'</span><small>'+((txs.length||plans.length||est.length)?(txs.length?'<i class="legend-dot actual"></i>':'')+(plans.length?'<i class="legend-dot scheduled"></i>':'')+(est.length?'<i class="legend-dot estimate"></i>':''):'')+'</small></button>');}
   renderCalendarAgenda();
 }
 function renderCalendarAgenda(){
   const host=$("calendarAgenda");if(!host)return;
   const date=calendarSelectedDate,actual=(state.transactions||[]).filter(t=>t.date===date).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const plans=(state.recurringPayments||[]).filter(p=>p.active!==false&&p.nextDate===date);
   const estimates=(window.OmniPocketEngine?.recurringExpenses?.(state,new Date(date+"T12:00:00"))||[]).filter(p=>p.nextDate===date);
   $("calendarSelectedLabel").textContent=new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
   const actualHtml=actual.map(t=>'<div class="agenda-row"><span class="agenda-kind recorded">Recorded</span><span class="agenda-copy"><strong>'+escapeHtml(t.note||t.category||t.type)+'</strong><small>'+escapeHtml(t.type+' · '+(account(t.sourceAccountId)?.name||"Account"))+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(t.amount,t.currency))+'</strong></div>').join("");
+  const planHtml=plans.map(p=>'<div class="agenda-row"><span class="agenda-kind scheduled">Scheduled</span><span class="agenda-copy"><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(p.type+' · '+p.cadence+' · '+(account(p.accountId)?.name||"Account not selected"))+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(p.amount,p.currency))+'</strong></div>').join("");
   const estimateHtml=estimates.map(p=>'<div class="agenda-row"><span class="agenda-kind estimated">Estimate</span><span class="agenda-copy"><strong>'+escapeHtml(p.label)+'</strong><small>'+escapeHtml(p.cadence+' · based on '+p.occurrences+' past transactions')+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(p.averageAmount,p.currency))+'</strong></div>').join("");
-  host.innerHTML=actualHtml+estimateHtml||'<div class="empty-state">Nothing recorded or estimated for this day.</div>';
+  host.innerHTML=actualHtml+planHtml+estimateHtml||'<div class="empty-state">Nothing recorded, scheduled or estimated for this day.</div>';
 }
 function renderInsightsPage(){
   const kpis=$("insightsKpis");if(!kpis)return;
@@ -1946,8 +1950,45 @@ async function loadActivityCursorPage({ reset = false } = {}) {
   } finally { if (requestSequence === activityRequestSequence) activityCursorLoading = false; }
 }
 
+
+function renderActivitySummary(){
+  const host=$("activitySummary");if(!host)return;
+  const flow=OmniPocketEngine.flowSummary(state,30),hidden=state.settings.privacyHidden;
+  const fmt=value=>hidden?"••••••":money(value,state.settings.baseCurrency),net=flow.income-flow.expenses;
+  host.innerHTML=[["Money in",fmt(flow.income),"Last 30 days"],["Money out",fmt(flow.expenses),"Last 30 days"],["Net cash flow",(net>=0?"+":"−")+fmt(Math.abs(net)),flow.count+" effective movements"]].map(([label,value,detail])=>'<article class="activity-summary-card"><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(detail)+'</small></article>').join("");
+}
+function activityFilteredTransactions(){
+  const query=String($("activitySearch")?.value||"").trim().toLowerCase(),reviewOnly=query==="__review__";
+  const type=$("activityTypeFilter")?.value||"all",status=$("activityStatusFilter")?.value||"all",category=$("activityCategoryFilter")?.value||"all";
+  const from=$("activityFromDate")?.value||"",to=$("activityToDate")?.value||"",context=getAppContext(),allowed=context.scope==="global"?null:new Set(contextAccountIds(context));
+  return state.transactions.filter(tx=>{
+    if(allowed&&!(allowed.has(tx.sourceAccountId)||allowed.has(tx.destinationAccountId)))return false;
+    if(reviewOnly&&tx.status!=="needs_review"&&tx.potentialDuplicateStatus!=="needs_review")return false;
+    if(type!=="all"&&tx.type!==type)return false;
+    if(status==="needs_review"&&tx.status!=="needs_review"&&tx.potentialDuplicateStatus!=="needs_review")return false;
+    if(status==="recorded"&&(tx.status!=="recorded"||["pending","failed","reversed"].includes(tx.bankStatus)))return false;
+    if(["pending","failed","reversed"].includes(status)&&tx.bankStatus!==status)return false;
+    if(category!=="all"&&tx.category!==category)return false;
+    if(from&&tx.date<from)return false;if(to&&tx.date>to)return false;
+    if(query&&!reviewOnly){const source=account(tx.sourceAccountId),dest=account(tx.destinationAccountId);const haystack=[transactionLabel(tx),tx.type,tx.status,tx.bankStatus,tx.category,tx.note,tx.description,tx.external?.merchantName,tx.external?.providerReference,tx.external?.providerTransactionId,tx.date,tx.amount,tx.currency,source?.name,source?.institution,dest?.name].join(" ").toLowerCase();if(!query.split(/\s+/).every(token=>haystack.includes(token)))return false;}
+    return true;
+  }).sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.createdAt)-Number(a.createdAt));
+}
+function exportActivityCsv(){
+  const rows=activityFilteredTransactions();if(!rows.length){alert("There are no matching transactions to export.");return;}
+  const columns=["date","type","category","description","note","amount","currency","status","bankStatus","sourceAccount","destinationAccount","reference","provider"];
+  const cell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+  const data=[columns.join(","),...rows.map(tx=>{const source=account(tx.sourceAccountId),dest=account(tx.destinationAccountId);return[tx.date,tx.type,tx.category,tx.description,tx.note,tx.amount,tx.currency,tx.status,tx.bankStatus,source?.name,dest?.name,tx.external?.providerReference||tx.provenance?.reference||"",tx.external?.provider||""].map(cell).join(",");})].join("\r\n");
+  const blob=new Blob(["\uFEFF",data],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="omnipocket-transactions-"+today()+".csv";link.click();URL.revokeObjectURL(url);
+}
+function clearActivityFilters(){
+  ["activitySearch","activityFromDate","activityToDate"].forEach(id=>{const el=$(id);if(el)el.value="";});
+  ["activityTypeFilter","activityStatusFilter","activityCategoryFilter"].forEach(id=>{const el=$(id);if(el)el.value="all";});
+  activityFilterSignature="";renderFullViews();
+}
 function renderFullViews() {
   renderReviewQueue();
+  renderActivitySummary();
   const accountsEl = $("accountsFullList");
   if (accountsEl) accountsEl.innerHTML = state.accounts.filter(a => !a.archived).map(a => `
     <div class="account-row account-full interactive-row" data-account-id="${escapeHtml(a.id)}" tabindex="0" role="button" aria-label="Open account">
@@ -2531,7 +2572,13 @@ function setupDynamicFields() {
 
 $("dashboardAddGoal")?.addEventListener("click", createGoal);
 $("dashboardAddAccount")?.addEventListener("click", () => $("accountDialog").showModal());
-$("fab")?.addEventListener("click", () => openQuick("expense"));$("paymentButton")?.addEventListener("click",openPaymentFlow);document.addEventListener("click",e=>{const b=e.target.closest("[data-demo-scenario]");if(b)simulateDemoBankScenario(b.dataset.demoScenario);});$("paymentSubmit")?.addEventListener("click",submitOmniPayment);
+$("fab")?.addEventListener("click", () => openQuick("expense"));
+$("activityAddExpense")?.addEventListener("click",()=>openQuick("expense"));
+$("activityAddIncome")?.addEventListener("click",()=>openQuick("income"));
+$("activityAddTransfer")?.addEventListener("click",()=>openQuick("transfer"));
+$("activityExportCsv")?.addEventListener("click",exportActivityCsv);
+$("activityClearFilters")?.addEventListener("click",clearActivityFilters);
+$("paymentButton")?.addEventListener("click",openPaymentFlow);document.addEventListener("click",e=>{const b=e.target.closest("[data-demo-scenario]");if(b)simulateDemoBankScenario(b.dataset.demoScenario);});$("paymentSubmit")?.addEventListener("click",submitOmniPayment);
 document.querySelectorAll("[data-dashboard-quick]").forEach(button => {
   button.addEventListener("click", () => openQuick(button.dataset.dashboardQuick));
 });

@@ -2200,3 +2200,19 @@ body{background:var(--md-sys-color-background)}
 .management-form .form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .management-empty{padding:30px 18px;text-align:center;border:1px dashed var(--md-sys-color-outline);border-radius:14px;color:var(--md-sys-color-on-surface-variant)}
 @media(max-width:560px){.management-summary{grid-template-columns:1fr 1fr}.management-row{grid-template-columns:1fr}.management-row-actions{justify-content:flex-start}}
+
+.activity-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.activity-actions,.activity-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.activity-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.activity-summary-card{padding:14px 16px;border:1px solid var(--md-sys-color-outline);border-radius:14px;background:var(--md-sys-color-surface-container-low);min-width:0}
+.activity-summary-card span,.activity-summary-card small{display:block;color:var(--md-sys-color-on-surface-variant);font-size:12px}
+.activity-summary-card strong{display:block;margin:6px 0 3px;font-size:clamp(17px,2vw,23px);letter-spacing:-.03em;overflow-wrap:anywhere}
+.activity-filter-actions{justify-content:space-between;margin-top:12px}
+.management-stat small{display:block;margin-top:5px;color:var(--md-sys-color-on-surface-variant);font-size:11px}
+.management-row-title,.management-row-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.management-row-foot{margin-top:9px}.management-row-foot small{margin:0}
+.management-last-paid{color:var(--md-sys-color-primary)!important}.management-row.is-paused{opacity:.72}
+.management-row-actions .danger{color:var(--md-sys-color-error)}
+.management-empty p{margin:8px auto 16px;max-width:440px}
+.legend-dot.scheduled,.agenda-kind.scheduled{background:var(--md-sys-color-tertiary);color:var(--md-sys-color-on-tertiary)}
+@media(max-width:620px){.activity-summary{grid-template-columns:1fr}.activity-page-head{align-items:stretch}.activity-actions>*{flex:1}.activity-filter-actions>*{flex:1}}
