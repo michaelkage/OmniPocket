@@ -476,32 +476,41 @@
       <div id="pageAI" class="page-view" hidden>
         <section class="surface page-card omni-ai-page">
           <div class="omni-ai-hero">
-            <div><span class="eyebrow">OMNIPOCKET INTELLIGENCE</span><h1>Omni AI</h1><p class="muted">Your financial co-pilot. Start with transaction recording; suggestions and approved actions come next.</p></div>
+            <div><span class="eyebrow">OMNIPOCKET INTELLIGENCE</span><h1>Omni AI</h1><p class="muted">A private-by-design financial co-pilot. Your provider, your data permissions, your decisions.</p></div>
             <span class="omni-ai-orbit" aria-hidden="true">✳</span>
           </div>
           <div class="omni-ai-grid">
             <section class="omni-ai-panel">
-              <div class="widget-head"><div><span class="eyebrow">01 · CONNECT YOUR MODEL</span><h2>Bring your own key</h2></div><span class="status-chip" id="omniAiConnectionStatus">Not connected</span></div>
-              <p class="muted">This first release supports OpenAI-compatible chat-completions endpoints. Your API key stays in memory for this browser session and is never saved to OmniPocket storage.</p>
+              <div class="widget-head"><div><span class="eyebrow">01 · YOUR AI PROVIDER</span><h2>Bring your own key</h2></div><span class="status-chip" id="omniAiConnectionStatus">Not connected</span></div>
+              <p class="muted">Choose a provider. Your key stays in browser memory for this session only; it is not saved to OmniPocket or sent to our servers.</p>
               <form id="omniAiSettingsForm" class="form-grid">
-                <label>Provider endpoint<input id="omniAiEndpoint" type="url" value="https://api.openai.com/v1" autocomplete="url" required></label>
-                <label>Model<input id="omniAiModel" value="gpt-4o-mini" maxlength="100" required placeholder="Your provider's model ID"></label>
+                <label>Provider<select id="omniAiProvider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Google Gemini</option><option value="custom">Custom OpenAI-compatible endpoint</option></select></label>
+                <label id="omniAiEndpointWrap" hidden>Provider endpoint<input id="omniAiEndpoint" type="url" value="https://api.openai.com/v1" autocomplete="url" placeholder="https://your-provider.example/v1"></label>
+                <label>Model<input id="omniAiModel" value="gpt-4o-mini" maxlength="100" required placeholder="Model ID"></label>
                 <label>API key · session only<input id="omniAiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your provider key" required></label>
                 <div class="dialog-actions"><button type="submit" class="primary">Connect for this session</button><button type="button" class="secondary" id="omniAiDisconnect">Disconnect</button></div>
               </form>
-              <p class="page-footnote">Only send data you are comfortable sharing with your chosen AI provider. The provider's own API usage and privacy terms apply. Avoid using this on a shared or untrusted device.</p>
+              <p class="page-footnote">Direct BYOK calls run from this browser to your provider. Provider terms and usage charges apply. A compromised browser extension or XSS could access a key while connected; disconnect when finished and avoid shared devices.</p>
             </section>
             <section class="omni-ai-panel">
-              <div class="widget-head"><div><span class="eyebrow">02 · RECORD WITH AI</span><h2>Tell Omni what happened</h2></div><span class="status-chip">Review before saving</span></div>
-              <label class="omni-ai-prompt-label" for="omniAiPrompt">Describe an income or expense</label>
-              <textarea id="omniAiPrompt" rows="4" maxlength="1200" placeholder="I spent ₦8,500 on lunch today, paid from my GTBank account."></textarea>
-              <div class="omni-ai-examples"><button type="button" data-ai-example="I spent ₦8,500 on lunch today.">Expense example</button><button type="button" data-ai-example="I received ₦250,000 salary yesterday.">Income example</button></div>
-              <div class="dialog-actions"><button type="button" class="primary" id="omniAiParse" disabled>✳ Create transaction draft</button></div>
-              <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
-              <div id="omniAiDraft" class="omni-ai-draft" hidden></div>
+              <div class="widget-head"><div><span class="eyebrow">02 · FINANCIAL ASSISTANT</span><h2>Talk money with Omni</h2></div><span class="status-chip">You stay in control</span></div>
+              <label class="omni-ai-consent"><input type="checkbox" id="omniAiContextConsent"><span><strong>Allow financial summary for this conversation</strong><small>Off by default. Shares account totals, this month's income/expenses and top categories — not raw transaction descriptions or account numbers.</small></span></label>
+              <div id="omniAiChatLog" class="omni-ai-chat-log" role="log" aria-live="polite"><div class="omni-ai-message omni-ai-assistant"><strong>Omni</strong><p>Hey! I can help you think through spending, budgets and cash flow. Connect a model to get started.</p></div></div>
+              <form id="omniAiChatForm" class="omni-ai-chat-form"><textarea id="omniAiChatInput" rows="2" maxlength="1800" placeholder="Ask about budgeting, cash flow or a money decision…" required></textarea><button class="primary" id="omniAiChatSend" type="submit" disabled>Send</button></form>
+              <div class="omni-ai-chat-actions"><button type="button" class="secondary" id="omniAiSuggestions" disabled>✦ Get spending suggestions</button><button type="button" class="secondary" id="omniAiClearChat">Clear conversation</button></div>
+              <p class="page-footnote" id="omniAiChatStatus" role="status">Conversation stays in memory and clears when you reload or clear it. Omni AI does not execute transactions.</p>
             </section>
           </div>
-          <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">BUILT TO GROW</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available now · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Next · insights grounded in your ledger</small></div><div><strong>Approved actions</strong><small>Later · permissions, limits and audit trail</small></div><div><strong>Scheduled automations</strong><small>Later · explicit consent and a kill switch</small></div></div></section>
+          <section class="omni-ai-panel">
+            <div class="widget-head"><div><span class="eyebrow">03 · SMART RECORDING</span><h2>Turn a sentence into a transaction</h2></div><span class="status-chip">Review before saving</span></div>
+            <label class="omni-ai-prompt-label" for="omniAiPrompt">Describe an income or expense</label>
+            <textarea id="omniAiPrompt" rows="3" maxlength="1200" placeholder="I spent ₦8,500 on lunch today."></textarea>
+            <div class="omni-ai-examples"><button type="button" data-ai-example="I spent ₦8,500 on lunch today.">Expense example</button><button type="button" data-ai-example="I received ₦250,000 salary yesterday.">Income example</button></div>
+            <div class="dialog-actions"><button type="button" class="primary" id="omniAiParse" disabled>✳ Create transaction draft</button></div>
+            <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
+            <div id="omniAiDraft" class="omni-ai-draft" hidden></div>
+          </section>
+          <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">THE OMNI AI ROADMAP</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Available · opt-in aggregate context</small></div><div><strong>Approved actions</strong><small>Next · permissions, limits and audit trail</small></div><div><strong>Scheduled automations</strong><small>Later · explicit consent and a kill switch</small></div></div></section>
         </section>
       </div>
       <div id="pageMore" class="page-view" hidden>
