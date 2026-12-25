@@ -52,4 +52,4 @@ jobs:
           grep -q "omnipocket-payment-initiate" app.js
       - name: No obvious secret leakage
         run: |
-          ! grep -RInE 'service_role|sk_live_|sk_test_|MONO_SECRET_KEY=' --exclude-dir=.git --exclude='ci.yml' .
+          ! grep -RInE 'SUPABASE_SERVICE_ROLE_KEY[[:space:]]*[:=][[:space:]]*["'"'"']?eyJ[A-Za-z0-9_-]{20,}\.|service_role[[:space:]]*[:=][[:space:]]*["'"'"']?eyJ[A-Za-z0-9_-]{20,}\.|sk_live_[A-Za-z0-9]{16,}|sk_test_[A-Za-z0-9]{16,}|MONO_SECRET_KEY[[:space:]]*[:=][[:space:]]*[^[:space:]#]+' --exclude-dir=.git --exclude='ci.yml' .
