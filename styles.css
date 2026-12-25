@@ -2350,3 +2350,15 @@ body{background:var(--md-sys-color-background)}
 .omni-ai-mic{border:1px solid var(--md-sys-color-outline);border-radius:99px;padding:9px 12px;background:transparent;color:var(--md-sys-color-on-surface);font-size:12px}
 .omni-ai-mic.is-listening{border-color:#b3261e;color:#b3261e;background:color-mix(in srgb,#b3261e,transparent 92%)}
 @media(max-width:480px){.omni-ai-chat-submit{flex-direction:row;justify-content:flex-end}}
+
+/* Omni AI action controls */
+.omni-ai-actions-panel{display:grid;gap:14px}
+.omni-ai-control-row{display:grid!important;grid-template-columns:20px 1fr;align-items:start;gap:11px!important;padding:13px;border:1px solid var(--md-sys-color-outline);border-radius:15px}
+.omni-ai-control-row input{width:18px!important;height:18px;margin:2px 0 0;accent-color:var(--md-sys-color-primary)}
+.omni-ai-control-row span{display:grid;gap:5px}.omni-ai-control-row small{font-size:12px;line-height:1.45;color:var(--md-sys-color-on-surface-variant)}
+.omni-ai-limit{display:grid;gap:7px;max-width:420px;font-size:13px}
+.omni-ai-limit input{width:100%;border:1px solid var(--md-sys-color-outline);border-radius:12px;padding:12px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font:inherit}
+.omni-ai-audit{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--md-sys-color-outline)}
+.omni-ai-audit-log{display:grid;gap:8px}
+.omni-ai-audit-row{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--md-sys-color-primary),transparent 95%)}
+.omni-ai-audit-row strong{text-transform:capitalize;font-size:12px}.omni-ai-audit-row small{font-size:11px;color:var(--md-sys-color-on-surface-variant)}

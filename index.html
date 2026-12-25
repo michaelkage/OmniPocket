@@ -510,6 +510,15 @@
             <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
             <div id="omniAiDraft" class="omni-ai-draft" hidden></div>
           </section>
+          <section class="omni-ai-panel omni-ai-actions-panel">
+            <div class="widget-head"><div><span class="eyebrow">04 · ACTION CONTROL</span><h2>Permissions & safety</h2></div><span class="status-chip">Human approval required</span></div>
+            <p class="muted">These controls govern AI-prepared transaction drafts only. They do not authorize transfers, bill payments or automatic ledger writes.</p>
+            <label class="omni-ai-control-row"><input id="omniAiEmergencyPause" type="checkbox"><span><strong>Emergency pause · stop AI action drafts</strong><small>Instantly blocks new transaction drafts. Chat and read-only advice remain available.</small></span></label>
+            <label class="omni-ai-control-row"><input id="omniAiDraftPermission" type="checkbox" checked><span><strong>Allow transaction draft preparation</strong><small>Omni may prepare a draft; you must review it in the normal transaction form and press Save yourself.</small></span></label>
+            <label class="omni-ai-limit">Maximum amount per AI-prepared transaction <span class="muted">(0 = no limit)</span><input id="omniAiActionLimit" type="number" min="0" step="0.01" value="0"></label>
+            <p id="omniAiActionStatus" class="page-footnote" role="status">Action permissions are loading…</p>
+            <div class="omni-ai-audit"><div class="widget-head"><strong>Recent AI action activity</strong><span class="muted">Stored locally</span></div><div id="omniAiAuditLog" class="omni-ai-audit-log"><p class="muted">No AI action activity yet.</p></div></div>
+          </section>
           <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">THE OMNI AI ROADMAP</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Available · opt-in aggregate context</small></div><div><strong>Approved actions</strong><small>Next · permissions, limits and audit trail</small></div><div><strong>Scheduled automations</strong><small>Later · explicit consent and a kill switch</small></div></div></section>
         </section>
       </div>
@@ -927,7 +936,7 @@
       <script src="goals-ui.js"></script>
       <script src="accounts-ui.js"></script>
       <script src="app.js"></script>
-      <script src="omni-ai.js"></script>
+      <script src="omni-ai.js"></script>\n      <script src="omni-ai-actions.js"></script>
       <script src="management-ui.js"></script>
       <script src="v1-completion.js"></script>
       <script src="production-hardening.js"></script>

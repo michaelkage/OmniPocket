@@ -142,6 +142,7 @@
     finally{busy=false;updateConnection();}
   }
   async function createTransactionDraft(prompt) {
+    window.OmniPocketActions?.authorizeDraft({amount:1});
     const messages=[{role:"system",content:"Extract one personal ledger transaction from the statement. Return JSON keys type, amount, currency, category, date, note. type is income or expense; amount positive numeric; currency NGN/USD/GBP/EUR; date YYYY-MM-DD; category and note short. Use supplied current date for today. If amount or direction is unclear, return needs_clarification:true and clarification. Never infer an account, recipient, authorization or transaction success."},{role:"user",content:"Current local date: "+today()+"\nStatement: "+prompt}];
     const raw=await ask(messages,{json:true});let d;
     try{d=JSON.parse(raw);}catch{throw new Error("The model response was not valid transaction JSON. Try a clearer description.");}
@@ -149,16 +150,19 @@
     const amount=Number(d.amount),type=String(d.type||"").toLowerCase(),currency=String(d.currency||"").toUpperCase();
     if(!["income","expense"].includes(type)||!Number.isFinite(amount)||amount<=0||!["NGN","USD","GBP","EUR"].includes(currency)) throw new Error("The model could not identify a valid income/expense amount and supported currency.");
     const date=/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||""))?d.date:today();
-    return {type,amount,currency,category:String(d.category||(type==="income"?"Income":"Other")).slice(0,80),date,note:String(d.note||prompt).slice(0,120)};
+    const draft={type,amount,currency,category:String(d.category||(type==="income"?"Income":"Other")).slice(0,80),date,note:String(d.note||prompt).slice(0,120)};
+    window.OmniPocketActions?.authorizeDraft(draft);
+    return draft;
   }
   function renderDraft(d) {
-    currentDraft=d;const root=$("omniAiDraft");root.hidden=false;
+    currentDraft=d;window.OmniPocketActions?.recordDraft(d);const root=$("omniAiDraft");root.hidden=false;
     root.innerHTML='<div class="omni-ai-draft-head"><strong>Transaction draft</strong><span class="status-chip">Not saved</span></div><div class="omni-ai-draft-values"><div><small>Type</small><strong>'+safe(d.type)+'</strong></div><div><small>Amount</small><strong>'+safe(d.currency)+' '+safe(d.amount.toLocaleString())+'</strong></div><div><small>Category</small><strong>'+safe(d.category)+'</strong></div><div><small>Date</small><strong>'+safe(d.date)+'</strong></div></div><p class="muted">'+safe(d.note)+'</p><p class="page-footnote">Check every field and select the correct account before saving. AI output can be wrong.</p><div class="dialog-actions"><button type="button" class="secondary" id="omniAiDiscard">Discard</button><button type="button" class="primary" id="omniAiReview">Review in transaction form</button></div>';
     $("omniAiDiscard").addEventListener("click",()=>{currentDraft=null;root.hidden=true;setStatus("omniAiStatus","Draft discarded. Nothing was saved.");});
     $("omniAiReview").addEventListener("click",()=>{
       if(!currentDraft||typeof window.openQuick!=="function"){setStatus("omniAiStatus","Transaction form unavailable. Reload and try again.",true);return;}
       const a=(state().accounts||[]).find(x=>!x.archived&&x.currency===d.currency);
       if(!a){setStatus("omniAiStatus","Add an active "+d.currency+" account first, then review this draft.",true);return;}
+      window.OmniPocketActions?.recordReviewed(d);
       window.openQuick(d.type);
       $("quickAccount").value=a.id;$("quickAmount").value=String(d.amount);$("quickCategory").value=d.category;$("quickDate").value=d.date;$("quickNote").value=d.note;
       currentDraft=null;root.hidden=true;setStatus("omniAiStatus","Draft transferred to the normal transaction form. Review it and press Save when ready.");
