@@ -414,15 +414,6 @@ private fun OmniPocketApp() {
         composable("beneficiaries") {
             BeneficiaryScreen(
                 beneficiaries = beneficiaries,
-                selectedBankIds = selectedBankIds,
-                selectedPurposes = selectedPurposes,
-                selectedOperators = selectedOperators,
-                onSaveSetupPreferences = { bankIds, purposes, operators ->
-                    scope.launch {
-                        repository.saveSetupPreferences(bankIds, purposes, operators)
-                        Toast.makeText(context, "Your OmniPocket services are configured.", Toast.LENGTH_SHORT).show()
-                    }
-                },
                 onBack = { navController.popBackStack() },
                 onNewRecipient = { navController.navigate("new-recipient") },
                 onSelect = { person ->
@@ -529,6 +520,15 @@ private fun OmniPocketApp() {
                 sims = sims,
                 preferredSimId = preferredSimId,
                 beneficiaries = beneficiaries,
+                selectedBankIds = selectedBankIds,
+                selectedPurposes = selectedPurposes,
+                selectedOperators = selectedOperators,
+                onSaveSetupPreferences = { bankIds, purposes, operators ->
+                    scope.launch {
+                        repository.saveSetupPreferences(bankIds, purposes, operators)
+                        Toast.makeText(context, "Your OmniPocket services are configured.", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onBack = { navController.popBackStack() },
                 onRequestPermissions = {
                     permissionLauncher.launch(
