@@ -42,7 +42,7 @@
     d.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>d.close()));
     d.querySelector("form").addEventListener("submit",e=>{
       e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget).entries()),amount=Number(data.amount);if(!data.name.trim()||!Number.isFinite(amount)||amount<=0)return;
-      if(recurring){const value={...item,id:item.id||uid(),name:data.name.trim(),type:data.type,category:(data.category||data.name).trim(),amount,currency:data.currency,accountId:data.accountId||null,cadence:data.cadence,nextDate:data.nextDate,active:item.active!==false,note:data.note||"",createdAt:item.createdAt||Date.now(),lastRecordedDate:item.lastRecordedDate||null,lastTransactionId:item.lastTransactionId||null};const i=state().recurringPayments.findIndex(x=>x.id===value.id);if(i>=0)state().recurringPayments[i]=value;else state().recurringPayments.push(value);}
+      if(recurring){const value={...item,id:item.id||uid(),name:data.name.trim(),type:data.type,category:(data.category||data.name).trim(),amount,currency:data.currency,accountId:data.accountId||null,cadence:data.cadence,nextDate:data.nextDate,active:item.active!==false,note:data.note||"",createdAt:item.createdAt||Date.now(),lastRecordedDate:item.lastRecordedDate||null,lastTransactionId:item.lastTransactionId||null,anchorDay:Number(item.anchorDay)||Number(data.nextDate.slice(-2))};const i=state().recurringPayments.findIndex(x=>x.id===value.id);if(i>=0)state().recurringPayments[i]=value;else state().recurringPayments.push(value);}
       else{const value={...item,id:item.id||uid(),category:data.name.trim(),amount,currency:data.currency,period:data.period,accountId:data.accountId||null,active:item.active!==false,createdAt:item.createdAt||Date.now()};const i=state().budgets.findIndex(x=>x.id===value.id);if(i>=0)state().budgets[i]=value;else state().budgets.push(value);}
       window.saveState();d.close();renderAll();
     });
@@ -57,7 +57,7 @@
     const amount=engine().convert(state(),p.amount,p.currency,acc.currency);
     if(!(amount>0)||!Number.isFinite(amount)){alert("The scheduled amount could not be converted into the account currency.");return;}
     try{const tx=window.addTransaction({type:p.type,sourceAccountId:acc.id,amount,currency:acc.currency,category:p.category||p.name,note:[p.note,"Recurring schedule: "+p.name].filter(Boolean).join(" · "),date:today(),recurringPaymentId:p.id,recurringOccurrenceDate:occurrence});if(!tx)throw new Error("Could not create ledger transaction.");
-      const next=engine().nextRecurringDate(occurrence,p.cadence);if(!next)throw new Error("Could not calculate the next occurrence.");
+      const next=engine().nextRecurringDate(occurrence,p.cadence,p.anchorDay);if(!next)throw new Error("Could not calculate the next occurrence.");
       p.lastRecordedDate=today();p.lastTransactionId=tx.id;p.nextDate=next;window.rebuildBalances();window.saveState();renderAll();
     }catch(error){alert(error.message||"Could not record this scheduled item.");}
   }

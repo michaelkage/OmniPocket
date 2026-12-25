@@ -292,15 +292,15 @@
     const limit=Math.max(0,Number(budget.amount)||0);
     return {spent,limit,remaining:Math.max(0,limit-spent),percent:limit>0?spent/limit*100:0,over:spent>limit,periodStart:start,periodEnd:end};
   }
-  function nextRecurringDate(value,cadence) {
+  function nextRecurringDate(value,cadence,anchorDay=null) {
     const m=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;
     const y=Number(m[1]),month=Number(m[2])-1,day=Number(m[3]),d=new Date(y,month,day);
     if(d.getFullYear()!==y||d.getMonth()!==month||d.getDate()!==day)return null;
     const days=cadence==="weekly"?7:cadence==="biweekly"?14:0;
     if(days){d.setDate(d.getDate()+days);return dateKey(d);}
     const months=cadence==="quarterly"?3:cadence==="yearly"?12:cadence==="monthly"?1:0;if(!months)return null;
-    const target=month+months,ty=y+Math.floor(target/12),tm=target%12,last=new Date(ty,tm+1,0).getDate();
-    return dateKey(new Date(ty,tm,Math.min(day,last)));
+    const target=month+months,ty=y+Math.floor(target/12),tm=target%12,last=new Date(ty,tm+1,0).getDate(),anchor=Math.min(31,Math.max(1,Number(anchorDay)||day));
+    return dateKey(new Date(ty,tm,Math.min(anchor,last)));
   }
 
   // Learn merchant-specific categories only from transactions explicitly corrected by the user.

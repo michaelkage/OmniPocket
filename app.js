@@ -232,6 +232,7 @@ function migrateState(raw) {
     accountId: item.accountId && next.accounts.some(account => account.id === item.accountId) ? item.accountId : null,
     cadence: ["weekly","biweekly","monthly","quarterly","yearly"].includes(item.cadence) ? item.cadence : "monthly",
     category: String(item.category || item.name || "Recurring").trim().slice(0, 80),
+    anchorDay: Math.min(31, Math.max(1, Number(item.anchorDay) || Number(String(item.nextDate || "").slice(-2)) || 1)),
     lastRecordedDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.lastRecordedDate || "")) ? String(item.lastRecordedDate) : null,
     lastTransactionId: item.lastTransactionId ? String(item.lastTransactionId) : null,
     nextDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.nextDate || "")) ? String(item.nextDate) : today(),
@@ -1540,6 +1541,7 @@ function renderDashboardContextWidgets(context=getAppContext()) {
 }
 
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let calendarScheduledMap = new Map();
 let calendarSelectedDate = new Date().toISOString().slice(0,10);
 function renderCalendarPage() {
   const grid=$("calendarGrid"); if(!grid) return;
@@ -1554,6 +1556,7 @@ function renderCalendarPage() {
   (state.transactions||[]).forEach(t=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date||"")))return;const list=actual.get(t.date)||[];list.push(t);actual.set(t.date,list);});
   const scheduled=new Map();
   (state.recurringPayments||[]).filter(p=>p.active!==false).forEach(p=>{let cursor=String(p.nextDate||""),guard=0;while(cursor&&cursor.slice(0,7)===key(new Date(year,month,1)).slice(0,7)&&guard++<24){const items=scheduled.get(cursor)||[];items.push(p);scheduled.set(cursor,items);cursor=OmniPocketEngine.nextRecurringDate(cursor,p.cadence);}});
+  calendarScheduledMap=scheduled;
   const estimated=new Map();
   (window.OmniPocketEngine?.recurringExpenses?.(state,new Date(year,month+1,0))||[]).forEach(p=>{
     const next=new Date(p.nextDate+"T12:00:00"); let guard=0;
@@ -1567,7 +1570,7 @@ function renderCalendarPage() {
 function renderCalendarAgenda(){
   const host=$("calendarAgenda");if(!host)return;
   const date=calendarSelectedDate,actual=(state.transactions||[]).filter(t=>t.date===date).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-  const plans=(state.recurringPayments||[]).filter(p=>p.active!==false&&p.nextDate===date);
+  const plans=calendarScheduledMap.get(date)||[];
   const estimates=(window.OmniPocketEngine?.recurringExpenses?.(state,new Date(date+"T12:00:00"))||[]).filter(p=>p.nextDate===date);
   $("calendarSelectedLabel").textContent=new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
   const actualHtml=actual.map(t=>'<div class="agenda-row"><span class="agenda-kind recorded">Recorded</span><span class="agenda-copy"><strong>'+escapeHtml(t.note||t.category||t.type)+'</strong><small>'+escapeHtml(t.type+' · '+(account(t.sourceAccountId)?.name||"Account"))+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(t.amount,t.currency))+'</strong></div>').join("");
