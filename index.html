@@ -383,12 +383,39 @@
           <div id="activityFullList" class="stack"></div>
         </section>
       </div>
+      <div id="pageCalendar" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">YOUR MONEY, BY DATE</span><h1>Calendar</h1><p class="page-intro">Recorded activity and estimated recurring patterns, kept clearly separate.</p></div></div>
+          <div class="calendar-toolbar"><button type="button" class="secondary" id="calendarPrev" aria-label="Previous month"><span class="material-symbols-outlined">chevron_left</span></button><strong id="calendarMonthLabel"></strong><button type="button" class="secondary" id="calendarNext" aria-label="Next month"><span class="material-symbols-outlined">chevron_right</span></button><button type="button" class="text-button" id="calendarToday">Today</button></div>
+          <div class="calendar-legend"><span><i class="legend-dot actual"></i> Recorded</span><span><i class="legend-dot estimate"></i> Estimated recurring</span></div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+          <div class="calendar-agenda"><div class="section-heading"><h2>Selected day</h2><span id="calendarSelectedLabel" class="muted"></span></div><div id="calendarAgenda" class="stack"></div></div>
+          <p class="page-footnote">Recurring items are inferred from past transactions. They are estimates, not confirmed bills or scheduled payments.</p>
+        </section>
+      </div>
+      <div id="pageInsights" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">UNDERSTAND YOUR MONEY</span><h1>Insights</h1><p class="page-intro">A clear read on cash flow, spending and wealth trends.</p></div></div>
+          <div class="insights-kpis" id="insightsKpis"></div>
+          <div class="insights-layout">
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">SPENDING BREAKDOWN</span><h2>Where it went</h2></div><span class="muted">Last 30 days</span></div><div id="insightsSpending" class="stack"></div></article>
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">WEALTH HISTORY</span><h2>Net worth trend</h2></div><span class="muted">Up to 90 days</span></div><div id="insightsTrend" class="insights-trend"></div></article>
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">CASH FLOW</span><h2>Month-end outlook</h2></div></div><div id="insightsForecast"></div></article>
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">FINANCIAL SIGNALS</span><h2>Needs your attention</h2></div></div><div id="insightsSignals" class="stack"></div></article>
+          </div>
+        </section>
+      </div>
       <div id="pageMore" class="page-view" hidden>
           <section class="surface page-card">
             <div>
               <span class="eyebrow">SYSTEM</span>
               <h1>More</h1>
               <div class="muted">OmniPocket preferences and data tools.</div>
+            </div>
+            <div class="more-destinations">
+              <button type="button" data-page="Accounts"><span class="material-symbols-outlined">account_balance_wallet</span><span><strong>Accounts</strong><small>Balances, bank connections and reconciliation</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Goals"><span class="material-symbols-outlined">flag</span><span><strong>Goals</strong><small>Targets and progress tracking</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Payments"><span class="material-symbols-outlined">payments</span><span><strong>Payments</strong><small>Payment intents and confirmation status</small></span><span class="material-symbols-outlined">chevron_right</span></button>
             </div>
             <div class="settings-list" style="margin-top:18px">
               <button type="button" id="themeButton">
@@ -421,24 +448,11 @@
         <span class="material-symbols-outlined">add</span>
       </button>
       <nav class="bottom-nav" aria-label="Primary navigation">
-        <button type="button" class="nav-item active" data-page="Home">
-          <span class="material-symbols-outlined">home</span><span>Home</span>
-        </button>
-        <button type="button" class="nav-item" data-page="Accounts">
-          <span class="material-symbols-outlined">account_balance</span><span>Accounts</span>
-        </button>
-        <button type="button" class="nav-item" data-page="Goals">
-          <span class="material-symbols-outlined">track_changes</span><span>Goals</span>
-        </button>
-        <button type="button" class="nav-item" data-page="Activity">
-          <span class="material-symbols-outlined">receipt_long</span><span>Activity</span>
-        </button>
-        <button type="button" class="nav-item" data-page="Payments">
-          <span class="material-symbols-outlined">payments</span><span>Payments</span>
-        </button>
-        <button type="button" class="nav-item" data-page="More">
-          <span class="material-symbols-outlined">more_horiz</span><span>More</span>
-        </button>
+        <button type="button" class="nav-item active" data-page="Home"><span class="material-symbols-outlined">space_dashboard</span><span>Home</span></button>
+        <button type="button" class="nav-item" data-page="Activity"><span class="material-symbols-outlined">receipt_long</span><span>Activity</span></button>
+        <button type="button" class="nav-item" data-page="Calendar"><span class="material-symbols-outlined">calendar_month</span><span>Calendar</span></button>
+        <button type="button" class="nav-item" data-page="Insights"><span class="material-symbols-outlined">monitoring</span><span>Insights</span></button>
+        <button type="button" class="nav-item" data-page="More"><span class="material-symbols-outlined">menu</span><span>More</span></button>
       </nav>
     </div>
       <dialog id="paymentDialog" class="app-dialog">

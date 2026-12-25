@@ -1508,6 +1508,51 @@ function renderDashboardContextWidgets(context=getAppContext()) {
   }
 }
 
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let calendarSelectedDate = new Date().toISOString().slice(0,10);
+function renderCalendarPage() {
+  const grid=$("calendarGrid"); if(!grid) return;
+  const year=calendarMonth.getFullYear(), month=calendarMonth.getMonth();
+  const first=new Date(year,month,1), offset=(first.getDay()+6)%7;
+  const days=new Date(year,month+1,0).getDate();
+  const key=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  const start=new Date(year,month,1-offset);
+  const monthLabel=calendarMonth.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  $("calendarMonthLabel").textContent=monthLabel;
+  const actual=new Map();
+  (state.transactions||[]).forEach(t=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date||"")))return;const list=actual.get(t.date)||[];list.push(t);actual.set(t.date,list);});
+  const estimated=new Map();
+  (window.OmniPocketEngine?.recurringExpenses?.(state,new Date(year,month+1,0))||[]).forEach(p=>{
+    const next=new Date(p.nextDate+"T12:00:00"); let guard=0;
+    while(next.getFullYear()===year&&next.getMonth()===month&&guard++<8){const k=key(next),list=estimated.get(k)||[];list.push(p);estimated.set(k,list);if(p.cadence==="Weekly")next.setDate(next.getDate()+7);else if(p.cadence==="Every 2 weeks")next.setDate(next.getDate()+14);else if(p.cadence==="Monthly")next.setMonth(next.getMonth()+1);else next.setMonth(next.getMonth()+3);}
+  });
+  const weekdays=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  grid.innerHTML=weekdays.map(d=>'<div class="calendar-weekday">'+d+'</div>').join("");
+  for(let i=0;i<42;i++){const date=new Date(start);date.setDate(start.getDate()+i);const k=key(date),inMonth=date.getMonth()===month,txs=actual.get(k)||[],est=estimated.get(k)||[];grid.insertAdjacentHTML("beforeend",'<button type="button" class="calendar-day '+(!inMonth?"outside ":"")+(k===calendarSelectedDate?"selected ":"")+(k===new Date().toISOString().slice(0,10)?"today":"")+'" data-calendar-date="'+k+'"><span>'+date.getDate()+'</span><small>'+((txs.length||est.length)?(txs.length?'<i class="legend-dot actual"></i>':'')+(est.length?'<i class="legend-dot estimate"></i>':''):'')+'</small></button>');}
+  renderCalendarAgenda();
+}
+function renderCalendarAgenda(){
+  const host=$("calendarAgenda");if(!host)return;
+  const date=calendarSelectedDate,actual=(state.transactions||[]).filter(t=>t.date===date).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const estimates=(window.OmniPocketEngine?.recurringExpenses?.(state,new Date(date+"T12:00:00"))||[]).filter(p=>p.nextDate===date);
+  $("calendarSelectedLabel").textContent=new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+  const actualHtml=actual.map(t=>'<div class="agenda-row"><span class="agenda-kind recorded">Recorded</span><span class="agenda-copy"><strong>'+escapeHtml(t.note||t.category||t.type)+'</strong><small>'+escapeHtml(t.type+' · '+(account(t.sourceAccountId)?.name||"Account"))+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(t.amount,t.currency))+'</strong></div>').join("");
+  const estimateHtml=estimates.map(p=>'<div class="agenda-row"><span class="agenda-kind estimated">Estimate</span><span class="agenda-copy"><strong>'+escapeHtml(p.label)+'</strong><small>'+escapeHtml(p.cadence+' · based on '+p.occurrences+' past transactions')+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(p.averageAmount,p.currency))+'</strong></div>').join("");
+  host.innerHTML=actualHtml+estimateHtml||'<div class="empty-state">Nothing recorded or estimated for this day.</div>';
+}
+function renderInsightsPage(){
+  const kpis=$("insightsKpis");if(!kpis)return;
+  const summary=OmniPocketEngine.spendingSummary(state,30),flow=OmniPocketEngine.flowSummary(state,30),change=OmniPocketEngine.wealthChange(state,30),forecast=OmniPocketEngine.monthEndForecast(state,new Date());
+  const hidden=state.settings.privacyHidden,fmt=v=>hidden?"••••":money(v,state.settings.baseCurrency);
+  kpis.innerHTML=[["Net worth",fmt(netWorth()),change.change==null?"History building":(change.change>=0?"+":"")+fmt(change.change)+" over 30 days"],["Income · 30 days",fmt(flow.income),flow.count+" recorded movements"],["Spending · 30 days",fmt(summary.total),"Across "+Object.keys(summary.totals).length+" categories"],["Month-end estimate",fmt(forecast.projectedBalance),forecast.confidence+" confidence"]].map(([label,value,detail])=>'<article class="insights-kpi"><span>'+label+'</span><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(detail)+'</small></article>').join("");
+  const spending=$("insightsSpending"),rows=Object.entries(summary.totals).sort((a,b)=>b[1]-a[1]).slice(0,8),max=Math.max(1,...rows.map(r=>r[1]));
+  spending.innerHTML=rows.length?rows.map(([name,value])=>'<div class="metric-row"><div class="metric-row-head"><strong>'+escapeHtml(name)+'</strong><span>'+escapeHtml(fmt(value))+'</span></div><div class="metric-track"><div class="metric-fill" style="width:'+(value/max*100).toFixed(1)+'%"></div></div></div>').join(""):'<div class="empty-state">Record a few expenses to build your spending breakdown.</div>';
+  const trend=$("insightsTrend"),history=OmniPocketEngine.historicalNetWorth(state,90)||[];
+  if(trend){const points=history.slice(-30);const maxValue=Math.max(1,...points.map(p=>Number(p.value)||0));trend.innerHTML=points.length?'<div class="trend-bars">'+points.map(p=>'<div class="trend-bar-wrap" title="'+escapeHtml(p.date)+' · '+escapeHtml(fmt(p.value))+'"><i style="height:'+Math.max(3,(Number(p.value)||0)/maxValue*100)+'%"></i></div>').join("")+'</div><div class="muted">'+escapeHtml(points[0].date)+' <span>→</span> '+escapeHtml(points[points.length-1].date)+'</div>':'<div class="empty-state">Historical snapshots will appear here as your wealth history builds.</div>';}
+  $("insightsForecast").innerHTML='<div class="forecast-primary"><span class="muted">Estimated month-end balance</span><strong>'+escapeHtml(fmt(forecast.projectedBalance))+'</strong><small>'+escapeHtml(forecast.confidence+' confidence · '+forecast.sampleTransactions+' transactions observed')+'</small></div>';
+  const signals=financialInsights();$("insightsSignals").innerHTML=signals.length?signals.slice(0,6).map(x=>'<div class="financial-signal">'+escapeHtml(x)+'</div>').join(""):'<div class="empty-state">No new signals. Keep recording activity to build context.</div>';
+}
+
 function render() {
   if (!$("netWorth")) return;
   $("netWorth").textContent = state.settings.privacyHidden ? "•••••••" : money(netWorth());
@@ -1521,6 +1566,8 @@ function render() {
   renderFullViews();
   renderDashboard();
   renderPaymentCenter();
+  renderCalendarPage();
+  renderInsightsPage();
   syncPrivacyControls();
   animateNewLedgerRows();
 }
@@ -1980,7 +2027,7 @@ async function submitOmniPayment() {
 }
 
 function navigate(page) {
-  const names = ["Home","Accounts","Goals","Activity","Payments","More"];
+  const names = ["Home","Accounts","Goals","Activity","Payments","Calendar","Insights","More"];
   names.forEach(name => {
     const view = $("page"+name);
     if (view) view.hidden = name !== page;
@@ -1988,8 +2035,19 @@ function navigate(page) {
   document.querySelectorAll(".nav-item[data-page]").forEach(button => button.classList.toggle("active", button.dataset.page === page));
   document.querySelector(".main-content")?.scrollTo({top:0,behavior:"smooth"});
   if(page === "Payments") refreshPaymentCenter();
+  if(page === "Calendar") renderCalendarPage();
+  if(page === "Insights") renderInsightsPage();
 }
 
+document.addEventListener("click", event => {
+  const pageButton=event.target.closest("[data-page]");
+  if(pageButton){event.preventDefault();navigate(pageButton.dataset.page);return;}
+  if(event.target.closest("#calendarPrev")){calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendarPage();return;}
+  if(event.target.closest("#calendarNext")){calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendarPage();return;}
+  if(event.target.closest("#calendarToday")){calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);calendarSelectedDate=new Date().toISOString().slice(0,10);renderCalendarPage();return;}
+  const calendarDay=event.target.closest("[data-calendar-date]");
+  if(calendarDay){calendarSelectedDate=calendarDay.dataset.calendarDate;renderCalendarPage();return;}
+});
 document.addEventListener("click", event => {
   const loadMoreActivity = event.target.closest("[data-activity-load-more]");
   if (loadMoreActivity) {
