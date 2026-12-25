@@ -417,6 +417,10 @@
               <button type="button" data-page="Goals"><span class="material-symbols-outlined">flag</span><span><strong>Goals</strong><small>Targets and progress tracking</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Payments"><span class="material-symbols-outlined">payments</span><span><strong>Payments</strong><small>Payment intents and confirmation status</small></span><span class="material-symbols-outlined">chevron_right</span></button>
             </div>
+            <div class="more-destinations">
+              <button type="button" data-page="Budgets"><span class="material-symbols-outlined">account_balance</span><span><strong>Budgets</strong><small>Category limits and actual spending</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Recurring"><span class="material-symbols-outlined">event_repeat</span><span><strong>Recurring payments</strong><small>Scheduled income, rent, bills and subscriptions</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+            </div>
             <div class="settings-list" style="margin-top:18px">
               <button type="button" id="themeButton">
                 <span class="material-symbols-outlined">dark_mode</span> Appearance · System
@@ -442,6 +446,22 @@
               </button>
             </div>
           </section>
+
+      <div id="pageRecurring" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">PLAN AHEAD</span><h1>Recurring payments</h1><p class="page-intro">Your actual schedules, separate from patterns inferred from transaction history.</p></div><button type="button" class="primary" id="addRecurringButton"><span class="material-symbols-outlined">add</span> Add schedule</button></div>
+          <div class="management-summary" id="recurringSummary"></div>
+          <div class="management-list" id="recurringList"></div>
+          <p class="page-footnote">Schedules are reminders and forecasts only. OmniPocket does not automatically move money or pay bills.</p>
+        </section>
+      </div>
+      <div id="pageBudgets" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">SPENDING LIMITS</span><h1>Budgets</h1><p class="page-intro">Set a limit by category and track recorded spending against it.</p></div><button type="button" class="primary" id="addBudgetButton"><span class="material-symbols-outlined">add</span> Create budget</button></div>
+          <div class="management-summary" id="budgetSummary"></div>
+          <div class="management-list" id="budgetList"></div>
+        </section>
+      </div>
         </div>
       </main>
       <button type="button" class="fab" id="fab" aria-label="Quick money action">
@@ -795,6 +815,7 @@
       <script src="goals-ui.js"></script>
       <script src="accounts-ui.js"></script>
       <script src="app.js"></script>
+      <script src="management-ui.js"></script>
       <script src="v1-completion.js"></script>
       <script src="production-hardening.js"></script>
       <script src="financial-services.js"></script>

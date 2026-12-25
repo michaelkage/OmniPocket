@@ -54,3 +54,8 @@ Database changes are applied with `supabase db push`; migrations are the only so
 ## Native Android
 
 A native Android application is being developed alongside the existing web/PWA. The additive Kotlin/Jetpack Compose module lives in [android/](android/) and the DadPay USSD/SIM-routing foundation is being integrated there. See [docs/NATIVE-ANDROID-MIGRATION.md](docs/NATIVE-ANDROID-MIGRATION.md) for scope, architecture, safeguards and delivery phases. The existing web client and its financial data model remain supported.
+
+
+## Money management
+
+The web app includes dedicated **Budgets** and **Recurring payments** workspaces. Budgets compare recorded expense transactions against weekly or monthly category limits. Recurring schedules are user-managed reminders for expected income and expenses; they are not payment instructions and never trigger an automatic transfer. Historical recurring-pattern detection remains a separate estimate based on past transactions.

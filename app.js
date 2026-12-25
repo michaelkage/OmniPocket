@@ -1,7 +1,7 @@
 /* OmniPocket — V1 financial domain + UI engine */
 const STORAGE_KEY = "omnipocket.v1";
 const storage = new OmniPocketStorage({ dbName: "omnipocket", storeName: "state", legacyKey: STORAGE_KEY });
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 const CURRENCIES = ["NGN", "USD", "GBP", "EUR"];
 const ACCOUNT_TYPES = ["bank", "cash", "wallet", "locked"];
 const TX_TYPES = ["income", "expense", "transfer", "withdrawal", "adjustment"];
@@ -33,6 +33,8 @@ const DEFAULT_STATE = {
   transactions: [],
   deletedExternalTransactions: [],
   goals: [],
+  recurringPayments: [],
+  budgets: [],
   snapshots: []
 };
 
@@ -217,6 +219,30 @@ function migrateState(raw) {
     deadline: g.deadline || "",
     status: g.status === "completed" ? "completed" : "active",
     createdAt: Number(g.createdAt) || Date.now()
+  })) : [];
+
+  next.recurringPayments = Array.isArray(raw.recurringPayments) ? raw.recurringPayments.map(item => ({
+    id: String(item.id || uid()),
+    name: String(item.name || "Scheduled payment").trim().slice(0, 100),
+    type: item.type === "income" ? "income" : "expense",
+    amount: Math.max(0, finiteOrZero(item.amount)),
+    currency: CURRENCIES.includes(item.currency) ? item.currency : next.settings.baseCurrency,
+    accountId: item.accountId && next.accounts.some(account => account.id === item.accountId) ? item.accountId : null,
+    cadence: ["weekly","biweekly","monthly","quarterly","yearly"].includes(item.cadence) ? item.cadence : "monthly",
+    nextDate: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.nextDate || "")) ? String(item.nextDate) : today(),
+    active: item.active !== false,
+    note: String(item.note || "").slice(0, 500),
+    createdAt: Number(item.createdAt) || Date.now()
+  })) : [];
+  next.budgets = Array.isArray(raw.budgets) ? raw.budgets.map(item => ({
+    id: String(item.id || uid()),
+    category: String(item.category || "Uncategorised").trim().slice(0, 80),
+    amount: Math.max(0, finiteOrZero(item.amount)),
+    currency: CURRENCIES.includes(item.currency) ? item.currency : next.settings.baseCurrency,
+    period: item.period === "weekly" ? "weekly" : "monthly",
+    accountId: item.accountId && next.accounts.some(account => account.id === item.accountId) ? item.accountId : null,
+    active: item.active !== false,
+    createdAt: Number(item.createdAt) || Date.now()
   })) : [];
 
   next.snapshots = Array.isArray(raw.snapshots) ? raw.snapshots.filter(s => s && s.date).map(s => ({ id: String(s.id || `${s.date}:${s.baseCurrency || next.settings.baseCurrency}`), date: String(s.date), capturedAt: Number(s.capturedAt) || Date.now(), baseCurrency: CURRENCIES.includes(s.baseCurrency) ? s.baseCurrency : next.settings.baseCurrency, value: finiteOrZero(s.value), balances: Array.isArray(s.balances) ? s.balances.map(b => ({ accountId: b.accountId, balance: finiteOrZero(b.balance), currency: CURRENCIES.includes(b.currency) ? b.currency : "NGN" })) : [], rates: s.rates && typeof s.rates === "object" ? s.rates : clone(DEFAULT_RATES) })).slice(-730) : [];
@@ -1568,6 +1594,7 @@ function render() {
   renderPaymentCenter();
   renderCalendarPage();
   renderInsightsPage();
+  window.OmniPocketManagement?.renderAll();
   syncPrivacyControls();
   animateNewLedgerRows();
 }
@@ -2027,7 +2054,7 @@ async function submitOmniPayment() {
 }
 
 function navigate(page) {
-  const names = ["Home","Accounts","Goals","Activity","Payments","Calendar","Insights","More"];
+  const names = ["Home","Accounts","Goals","Activity","Payments","Calendar","Insights","Budgets","Recurring","More"];
   names.forEach(name => {
     const view = $("page"+name);
     if (view) view.hidden = name !== page;
@@ -2037,6 +2064,8 @@ function navigate(page) {
   if(page === "Payments") refreshPaymentCenter();
   if(page === "Calendar") renderCalendarPage();
   if(page === "Insights") renderInsightsPage();
+  if(page === "Budgets") window.OmniPocketManagement?.renderBudgets();
+  if(page === "Recurring") window.OmniPocketManagement?.renderRecurring();
 }
 
 document.addEventListener("click", event => {

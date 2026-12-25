@@ -2175,3 +2175,28 @@ body{background:var(--md-sys-color-background)}
 @media(max-width:760px){.main-content{padding:14px 14px 120px}.topbar{height:62px;padding:0 14px}.page-card{padding:20px;border-radius:19px}.more-destinations{grid-template-columns:1fr}.insights-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.insights-layout{grid-template-columns:1fr}.calendar-day{min-height:52px;padding:6px}.calendar-weekday{font-size:10px}.fab{right:16px;bottom:108px;width:54px;height:54px}}
 @media(min-width:900px){.bottom-nav{width:min(700px,calc(100% - 32px));left:50%;transform:translateX(-50%);bottom:18px;border-radius:22px}.main-content{padding-top:28px}}
 @media(max-width:390px){.nav-item span:last-child{font-size:10px}.nav-item .material-symbols-outlined{font-size:20px}.bottom-nav{gap:2px;padding:7px 6px}.calendar-day{min-height:44px}.insights-kpi{padding:13px}}
+
+
+/* Dedicated money-management workflows */
+.management-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.management-stat{padding:14px;border:1px solid var(--md-sys-color-outline);border-radius:14px;background:var(--md-sys-color-surface-container-low)}
+.management-stat span{display:block;color:var(--md-sys-color-on-surface-variant);font-size:12px}
+.management-stat strong{display:block;margin-top:6px;font-size:20px;letter-spacing:-.03em}
+.management-list{display:grid;gap:10px}
+.management-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px;border:1px solid var(--md-sys-color-outline);border-radius:14px;background:var(--md-sys-color-surface-container-low)}
+.management-row-main{min-width:0}
+.management-row-main strong{display:block;overflow-wrap:anywhere}
+.management-row-main small{display:block;margin-top:5px;color:var(--md-sys-color-on-surface-variant)}
+.management-row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.management-row-actions button{min-height:36px}
+.management-progress{height:8px;border-radius:99px;background:var(--md-sys-color-surface-container-high);overflow:hidden;margin-top:12px}
+.management-progress i{display:block;height:100%;border-radius:inherit;background:var(--md-sys-color-primary)}
+.management-progress i.over{background:var(--md-sys-color-error)}
+.management-dialog{width:min(520px,calc(100vw - 28px));border:1px solid var(--md-sys-color-outline);border-radius:20px;padding:22px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
+.management-dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.management-form{display:grid;gap:12px}
+.management-form label{display:grid;gap:6px;color:var(--md-sys-color-on-surface-variant);font-size:13px}
+.management-form input,.management-form select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--md-sys-color-outline);border-radius:10px;background:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface)}
+.management-form .form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.management-empty{padding:30px 18px;text-align:center;border:1px dashed var(--md-sys-color-outline);border-radius:14px;color:var(--md-sys-color-on-surface-variant)}
+@media(max-width:560px){.management-summary{grid-template-columns:1fr 1fr}.management-row{grid-template-columns:1fr}.management-row-actions{justify-content:flex-start}}
