@@ -72,7 +72,7 @@ fun HomeScreen(
         }
 
         Text(
-            text = "WEALTH & BANKING",
+            text = "EVERYDAY FINANCE",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = DadPayCharcoal
@@ -93,8 +93,8 @@ fun HomeScreen(
             height = 112
         )
         DashboardActionCard(
-            title = "BUY DATA",
-            subtitle = "Open the GTBank data menu",
+            title = "BUY DATA WITH GTBANK",
+            subtitle = "Open the GTBank banking data menu",
             onClick = { onDial(UssdEngine.BUY_DATA) },
             color = DadPayCharcoal,
             height = 82,
@@ -109,8 +109,8 @@ fun HomeScreen(
             outlined = true
         )
         DashboardActionCard(
-            title = "CHECK BALANCE",
-            subtitle = "Open the GTBank balance menu",
+            title = "CHECK GTBANK BALANCE",
+            subtitle = "Open the GTBank account balance menu",
             onClick = { onDial(UssdEngine.CHECK_BALANCE) },
             color = DadPayCharcoal,
             height = 82,
@@ -120,13 +120,13 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(4.dp))
         HorizontalDivider()
         Text(
-            text = "PHONE & NETWORK",
+            text = "MOBILE SERVICES · PER SIM",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = DadPayCharcoal
         )
         Text(
-            text = "These checks are optional. They do not confirm whether a bank transaction will succeed.",
+            text = "Choose the SIM to use for airtime, data bundles, balance checks and sharing. Your network displays its own menu and confirms any purchase.",
             fontSize = 17.sp,
             color = DadPayCharcoal
         )

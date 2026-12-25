@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,47 +24,28 @@ fun DataBalanceShortcutsCard(
     onDialOnSim: (String, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val supportedSims = sims.mapNotNull { sim ->
-        CarrierDataBalance.codeFor(sim.carrierName)?.let { code -> sim to code }
-    }
-
     Card(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "MOBILE DATA BALANCE",
-                style = MaterialTheme.typography.titleMedium
-            )
-            if (supportedSims.isEmpty()) {
-                Text(
-                    text = "No MTN or Glo SIM detected. Check that the SIM is active and allow SIM access in Setup.",
-                    fontSize = 20.sp
-                )
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("MOBILE SERVICES", style = MaterialTheme.typography.titleMedium)
+            if (sims.isEmpty()) {
+                Text("No active SIM details are available. Check that a SIM is active and allow SIM access in Setup.", fontSize = 14.sp)
             } else {
-                supportedSims.forEach { (sim, code) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(sim.displayName, fontSize = 20.sp)
-                            Text("Code: $code", fontSize = 20.sp)
+                sims.forEach { sim ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(sim.displayName, style = MaterialTheme.typography.titleSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { onDialOnSim(CarrierDataBalance.DATA_PLAN_CODE, sim.subscriptionId) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("BUY DATA", fontSize = 11.sp) }
+                            OutlinedButton(onClick = { onDialOnSim(CarrierDataBalance.AIRTIME_RECHARGE_CODE, sim.subscriptionId) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("AIRTIME", fontSize = 11.sp) }
                         }
-                        Button(
-                            onClick = { onDialOnSim(code, sim.subscriptionId) },
-                            modifier = Modifier.heightIn(min = 76.dp)
-                        ) {
-                            Text("CHECK", fontSize = 20.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { onDialOnSim(CarrierDataBalance.AIRTIME_BALANCE_CODE, sim.subscriptionId) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("AIRTIME BAL.", fontSize = 10.sp) }
+                            OutlinedButton(onClick = { onDialOnSim(CarrierDataBalance.DATA_BALANCE_CODE, sim.subscriptionId) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("DATA BAL.", fontSize = 10.sp) }
+                            OutlinedButton(onClick = { onDialOnSim(CarrierDataBalance.SHARE_SERVICES_CODE, sim.subscriptionId) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("SHARE", fontSize = 10.sp) }
                         }
                     }
                 }
             }
-            Text(
-                text = "Your carrier returns the balance. DadPay does not estimate or store it.",
-                fontSize = 20.sp
-            )
+            Text("Uses NCC harmonised starting codes. Your network controls the menu, pricing and final confirmation.", fontSize = 12.sp)
         }
     }
 }

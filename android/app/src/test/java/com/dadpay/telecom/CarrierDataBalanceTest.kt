@@ -6,17 +6,23 @@ import org.junit.Test
 
 class CarrierDataBalanceTest {
     @Test
-    fun mapsMtnToOfficialBalanceCode() {
-        assertEquals(CarrierDataBalance.MTN_CODE, CarrierDataBalance.codeFor("MTN Nigeria"))
+    fun mapsAllRecognisedNigerianNetworksToHarmonisedDataBalanceCode() {
+        listOf("MTN Nigeria", "Airtel", "Globacom", "9mobile", "T2").forEach { carrier ->
+            assertEquals(carrier, CarrierDataBalance.DATA_BALANCE_CODE, CarrierDataBalance.codeFor(carrier))
+        }
     }
 
     @Test
-    fun mapsGloToOfficialBalanceCode() {
-        assertEquals(CarrierDataBalance.GLO_CODE, CarrierDataBalance.codeFor("Globacom"))
+    fun doesNotGuessCodesForUnknownCarriers() {
+        assertNull(CarrierDataBalance.codeFor("Unknown Network"))
     }
 
     @Test
-    fun doesNotGuessUnknownCarrierCodes() {
-        assertNull(CarrierDataBalance.codeFor("Airtel"))
+    fun exposesNccHarmonisedServiceCodes() {
+        assertEquals("*310#", CarrierDataBalance.AIRTIME_BALANCE_CODE)
+        assertEquals("*311#", CarrierDataBalance.AIRTIME_RECHARGE_CODE)
+        assertEquals("*312#", CarrierDataBalance.DATA_PLAN_CODE)
+        assertEquals("*321#", CarrierDataBalance.SHARE_SERVICES_CODE)
+        assertEquals("*323#", CarrierDataBalance.DATA_BALANCE_CODE)
     }
 }

@@ -105,7 +105,7 @@ fun NativeWealthScreen(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("OMNIPOCKET", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = DadPayEmerald)
-                Text("Your wealth, clearly.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                Text("Do more with your money.", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
                 Text(currencyMark(preview?.baseCurrency ?: "NGN") + "  ·  BASE CURRENCY", fontSize = 10.sp, letterSpacing = 1.sp, color = DadPayMuted)
             }
             TextButton(onClick = onSetup) { Text("Settings", color = DadPayCharcoal) }
@@ -163,6 +163,19 @@ private fun OverviewContent(
                 BalanceHero(preview)
             }
         }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8)),
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Everyday services", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+                    Text("Send money, buy airtime or data, check balances and use your active SIMs. No wealth backup or expense tracking required.", fontSize = 14.sp, color = DadPayMuted)
+                    OutlinedButton(onClick = onBanking) { Text("Open financial services") }
+                }
+            }
+        }
         if (preview != null) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -177,20 +190,7 @@ private fun OverviewContent(
             item { SectionHeading("Goals in motion", "GOALS") }
             items(preview.goalProgress.take(2)) { GoalRow(it) }
         }
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8)),
-                shape = RoundedCornerShape(4.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Banking shortcuts", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
-                    Text("Keep your GTBank USSD and dual-SIM tools close without mixing them into your wealth ledger.", fontSize = 13.sp, color = DadPayMuted)
-                    OutlinedButton(onClick = onBanking) { Text("Open banking tools") }
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-        }
+        item { Spacer(Modifier.height(18.dp)) }
     }
 }
 
