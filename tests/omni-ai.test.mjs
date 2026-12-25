@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 const html=fs.readFileSync("index.html","utf8");
 const ai=fs.readFileSync("omni-ai.js","utf8");
 const css=fs.readFileSync("styles.css","utf8");
@@ -40,3 +41,37 @@ assert.match(ai,/OmniPocketActions\?\.authorizeDraft/);
 assert.match(ai,/OmniPocketActions\?\.recordReviewed/);
 assert.doesNotMatch(actions,/fetch\(|XMLHttpRequest|sendBeacon/);
 console.log("Omni AI action permissions, limits, emergency pause and audit tests passed");
+
+const actionElements=new Map();
+const element=id=>{
+  if(!actionElements.has(id)) actionElements.set(id,{id,checked:false,value:"",textContent:"",children:[],addEventListener(){},replaceChildren(){this.children=[];},append(child){this.children.push(child);}});
+  return actionElements.get(id);
+};
+const actionState={settings:{}};
+const actionWindow={omnipocketState:actionState,saveState(){this.saved=(this.saved||0)+1;}};
+const actionContext={
+  window:actionWindow,
+  document:{activeElement:null,getElementById:element,createElement:()=>({className:"",textContent:"",append(){}})},
+  crypto:{randomUUID:()=>"audit-test-id"},
+  Date,Math,Number,String,Boolean,Array,Object,Error
+};
+vm.runInNewContext(actions,actionContext);
+const engine=actionWindow.OmniPocketActions;
+assert.equal(engine.policy.paused,false);
+assert.equal(engine.policy.transactionDrafts,true);
+assert.equal(engine.authorizeDraft({amount:1200}),true);
+engine.setMaxAmount(1000);
+assert.throws(()=>engine.authorizeDraft({amount:1001}),/exceeds your Omni AI per-transaction limit/);
+engine.setPaused(true);
+assert.throws(()=>engine.authorizeDraft({amount:100}),/actions are paused/);
+engine.setPaused(false);
+engine.setDraftPermission(false);
+assert.throws(()=>engine.authorizeDraft({amount:100}),/Permission denied/);
+engine.setDraftPermission(true);
+engine.setMaxAmount(0);
+engine.recordDraft({amount:250,currency:"NGN"});
+engine.recordReviewed({amount:250,currency:"NGN"});
+assert.equal(engine.policy.audit[0].type,"transaction_draft_opened_in_form");
+assert.equal(engine.policy.audit[1].type,"transaction_draft_created");
+assert.ok(actionWindow.saved>=7);
+console.log("Omni AI action policy runtime tests passed");
