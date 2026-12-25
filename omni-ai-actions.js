@@ -20,10 +20,14 @@
     p.audit.unshift({id:crypto.randomUUID?.()||String(Date.now())+"-"+Math.random().toString(36).slice(2),type,at:new Date().toISOString(),...details});
     p.audit=p.audit.slice(0,60);
   }
-  function authorizeDraft(draft) {
+  function assertEnabled() {
     const p=policy();
     if(p.paused) throw new Error("Omni AI actions are paused. Turn off the emergency pause to create a draft.");
     if(!p.transactionDrafts) throw new Error("Permission denied: transaction-draft creation is disabled in Omni AI permissions.");
+  }
+  function authorizeDraft(draft) {
+    assertEnabled();
+    const p=policy();
     const amount=Number(draft?.amount);
     if(!Number.isFinite(amount)||amount<=0) throw new Error("Invalid draft amount.");
     if(Number(p.maxAmount)>0&&amount>Number(p.maxAmount)) throw new Error("This draft exceeds your Omni AI per-transaction limit. Increase the limit or enter it manually.");
@@ -71,5 +75,5 @@
   $("omniAiDraftPermission")?.addEventListener("change",e=>setDraftPermission(e.target.checked));
   $("omniAiActionLimit")?.addEventListener("change",e=>{try{setMaxAmount(e.target.value);}catch(error){e.target.value=String(policy().maxAmount);if($("omniAiActionStatus"))$("omniAiActionStatus").textContent=error.message;}});
   render();
-  window.OmniPocketActions={authorizeDraft,recordDraft,recordReviewed,setPaused,setDraftPermission,setMaxAmount,get policy(){const p=policy();return {paused:p.paused,transactionDrafts:p.transactionDrafts,maxAmount:p.maxAmount,audit:p.audit.slice()};},render};
+  window.OmniPocketActions={assertEnabled,authorizeDraft,recordDraft,recordReviewed,setPaused,setDraftPermission,setMaxAmount,get policy(){const p=policy();return {paused:p.paused,transactionDrafts:p.transactionDrafts,maxAmount:p.maxAmount,audit:p.audit.slice()};},render};
 })();

@@ -142,7 +142,7 @@
     finally{busy=false;updateConnection();}
   }
   async function createTransactionDraft(prompt) {
-    window.OmniPocketActions?.authorizeDraft({amount:1});
+    window.OmniPocketActions?.assertEnabled();
     const messages=[{role:"system",content:"Extract one personal ledger transaction from the statement. Return JSON keys type, amount, currency, category, date, note. type is income or expense; amount positive numeric; currency NGN/USD/GBP/EUR; date YYYY-MM-DD; category and note short. Use supplied current date for today. If amount or direction is unclear, return needs_clarification:true and clarification. Never infer an account, recipient, authorization or transaction success."},{role:"user",content:"Current local date: "+today()+"\nStatement: "+prompt}];
     const raw=await ask(messages,{json:true});let d;
     try{d=JSON.parse(raw);}catch{throw new Error("The model response was not valid transaction JSON. Try a clearer description.");}

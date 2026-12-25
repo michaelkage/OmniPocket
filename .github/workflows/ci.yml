@@ -17,6 +17,7 @@ jobs:
       - name: JavaScript syntax
         run: |
           node --check omni-ai.js
+          node --check omni-ai-actions.js
           node --check app.js
           node --check domain.js
           node --check storage.js
