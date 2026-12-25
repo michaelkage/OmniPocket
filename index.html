@@ -40,6 +40,19 @@
     <main class="main-content">
       <div id="pageHome" class="page-view">
         <section class="hero-card surface"><div class="eyebrow">GLOBAL NET WORTH</div><div class="hero-row"><div><h1 id="netWorth">₦0</h1><button type="button" class="text-button" id="baseCurrencyButton">NGN · Base currency</button></div><div class="pulse-node"><span></span></div></div><div class="hero-meta"><span id="accountCount">0 accounts</span><span>•</span><span id="syncState">Local</span></div></section>
+        <section class="money-overview surface" aria-labelledby="moneyOverviewTitle">
+          <div class="money-overview-head">
+            <div><span class="eyebrow">MONEY MANAGEMENT</span><h2 id="moneyOverviewTitle">Money overview</h2><p class="muted">Your real cash flow, planned commitments and budget position.</p></div>
+            <label class="money-period-control">Period<select id="moneyOverviewPeriod" aria-label="Money overview period"><option value="month">This month</option><option value="quarter">This quarter</option><option value="ytd">Year to date</option></select></label>
+          </div>
+          <div id="moneyOverviewMetrics" class="money-overview-metrics"></div>
+          <div class="money-overview-lower">
+            <section><div class="money-overview-section-head"><strong>Budget health</strong><button type="button" class="text-button" data-page="Budgets">Manage budgets</button></div><div id="moneyOverviewBudgets"></div></section>
+            <section><div class="money-overview-section-head"><strong>Recurring commitments</strong><button type="button" class="text-button" data-page="Recurring">Manage schedules</button></div><div id="moneyOverviewRecurring"></div></section>
+            <section><div class="money-overview-section-head"><strong>Account balances</strong><button type="button" class="text-button" data-page="Accounts">View accounts</button></div><div id="moneyOverviewAccounts"></div></section>
+          </div>
+          <p class="money-overview-note">Recorded totals exclude pending, failed, reversed, superseded and review-only movements. Recurring amounts are normalized estimates; scheduled items are not payments.</p>
+        </section>
         <section class="dashboard-shell">
           <div class="dashboard-toolbar">
             <div>

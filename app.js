@@ -1591,6 +1591,43 @@ function renderInsightsPage(){
   const signals=financialInsights();$("insightsSignals").innerHTML=signals.length?signals.slice(0,6).map(x=>'<div class="financial-signal">'+escapeHtml(x)+'</div>').join(""):'<div class="empty-state">No new signals. Keep recording activity to build context.</div>';
 }
 
+function moneyOverviewPeriodRange(period, now = new Date()) {
+  const year=now.getFullYear(),month=now.getMonth();
+  const start=period==="ytd"?new Date(year,0,1):period==="quarter"?new Date(year,Math.floor(month/3)*3,1):new Date(year,month,1);
+  return {start:start.toISOString().slice(0,10),end:new Date(year,month,now.getDate()).toISOString().slice(0,10)};
+}
+function renderMoneyOverview() {
+  const metrics=$("moneyOverviewMetrics");if(!metrics)return;
+  const period=$("moneyOverviewPeriod")?.value||"month",range=moneyOverviewPeriodRange(period),hidden=state.settings.privacyHidden,currency=state.settings.baseCurrency;
+  const fmt=v=>hidden?"••••••":money(v,currency),effective=tx=>!["needs_review","superseded"].includes(String(tx.status||"").toLowerCase())&&!["pending","failed","reversed"].includes(String(tx.bankStatus||"").toLowerCase());
+  let income=0,expenses=0,count=0;
+  for(const tx of state.transactions||[]){
+    if(String(tx.date||"")<range.start||String(tx.date||"")>range.end||!effective(tx))continue;
+    const amount=OmniPocketEngine.convert(state,Math.abs(Number(tx.amount)||0),tx.currency||currency,currency,tx.fxRate);
+    if(tx.type==="income"){income+=amount;count++;}
+    else if(tx.type==="expense"){expenses+=amount;count++;}
+  }
+  const net=income-expenses,rate=income>0?net/income*100:null,activeAccounts=state.accounts.filter(a=>!a.archived),balances=activeAccounts.reduce((sum,a)=>sum+OmniPocketEngine.convert(state,Number(a.balance)||0,a.currency||currency,currency),0);
+  const schedules=(state.recurringPayments||[]).filter(p=>p.active!==false),monthlyFactor={weekly:52/12,biweekly:26/12,monthly:1,quarterly:1/3,yearly:1/12};
+  const monthlyExpense=schedules.filter(p=>p.type==="expense").reduce((sum,p)=>sum+OmniPocketEngine.convert(state,Number(p.amount)||0,p.currency||currency,currency)*(monthlyFactor[p.cadence]||1),0);
+  const monthlyIncome=schedules.filter(p=>p.type==="income").reduce((sum,p)=>sum+OmniPocketEngine.convert(state,Number(p.amount)||0,p.currency||currency,currency)*(monthlyFactor[p.cadence]||1),0);
+  metrics.innerHTML=[
+    ["Money in",fmt(income),"Recorded income", "income"],
+    ["Money out",fmt(expenses),"Recorded spending","expense"],
+    ["Net saved",(net>=0?"+":"−")+fmt(Math.abs(net)),rate===null?"No income recorded":(rate>=0?rate.toFixed(1):rate.toFixed(1))+"% savings rate","all"],
+    ["Account balances",fmt(balances),activeAccounts.length+" active accounts","accounts"]
+  ].map(([label,value,detail,action])=>'<button type="button" class="money-metric-card" data-money-drill="'+action+'"><span>'+label+'</span><strong>'+escapeHtml(value)+'</strong><small>'+escapeHtml(detail)+'</small></button>').join("");
+  const budgetHost=$("moneyOverviewBudgets");
+  const budgets=(state.budgets||[]).filter(b=>b.active!==false).map(b=>({budget:b,usage:OmniPocketEngine.budgetUsage(state,b)}));
+  const over=budgets.filter(x=>x.usage.over).length,spent=budgets.reduce((n,x)=>n+OmniPocketEngine.convert(state,x.usage.spent,b.currency,currency),0),limits=budgets.reduce((n,x)=>n+OmniPocketEngine.convert(state,x.budget.amount,x.budget.currency,currency),0);
+  budgetHost.innerHTML=budgets.length?'<div class="money-overview-statline"><strong>'+over+' of '+budgets.length+' budgets over limit</strong><span>'+escapeHtml(fmt(spent))+' / '+escapeHtml(fmt(limits))+'</span></div>'+budgets.slice().sort((a,b)=>b.usage.percent-a.usage.percent).slice(0,4).map(({budget,usage})=>'<button type="button" class="money-overview-row" data-page="Budgets"><span>'+escapeHtml(budget.category)+'</span><span class="money-overview-row-value">'+Math.round(usage.percent)+'% · '+escapeHtml(fmt(OmniPocketEngine.convert(state,usage.remaining,budget.currency,currency)))+' left</span><i><b class="'+(usage.over?"over":"")+'" style="width:'+Math.min(100,Math.max(0,usage.percent)).toFixed(1)+'%"></b></i></button>').join(""):'<div class="money-overview-empty">No active budgets. Set category limits to keep spending accountable.</div>';
+  const recurringHost=$("moneyOverviewRecurring");
+  recurringHost.innerHTML=schedules.length?'<div class="money-overview-statline"><strong>'+schedules.length+' active schedules</strong><span>Monthly equivalent</span></div><div class="money-overview-row-static"><span>Expected income</span><strong>'+escapeHtml(fmt(monthlyIncome))+'</strong></div><div class="money-overview-row-static"><span>Committed expenses</span><strong>'+escapeHtml(fmt(monthlyExpense))+'</strong></div><div class="money-overview-row-static"><span>Net scheduled</span><strong>'+escapeHtml(fmt(monthlyIncome-monthlyExpense))+'</strong></div>':'<div class="money-overview-empty">No user-managed recurring schedules yet. Add salary, rent and bills to plan ahead.</div>';
+  const accountHost=$("moneyOverviewAccounts");
+  accountHost.innerHTML=activeAccounts.length?activeAccounts.slice().sort((a,b)=>Math.abs(Number(b.balance)||0)-Math.abs(Number(a.balance)||0)).slice(0,4).map(a=>'<button type="button" class="money-overview-row-static money-account-row" data-page="Accounts"><span><strong>'+escapeHtml(a.name)+'</strong><small>'+escapeHtml(a.currency)+' · '+escapeHtml(a.type||"Account")+'</small></span><strong>'+escapeHtml(hidden?"••••••":money(a.balance,a.currency))+'</strong></button>').join(""):'<div class="money-overview-empty">Add an account to see your available balances here.</div>';
+  metrics.dataset.period=period;metrics.dataset.transactionCount=String(count);
+}
+
 function render() {
   if (!$("netWorth")) return;
   $("netWorth").textContent = state.settings.privacyHidden ? "•••••••" : money(netWorth());
@@ -1599,6 +1636,7 @@ function render() {
   $("syncState").textContent = state.settings.mode === "offline" ? "Offline" : "Local-first";
   renderAccounts();
   renderAccountsControlCenter();
+  renderMoneyOverview();
   renderActivity();
   renderGoal();
   renderFullViews();
@@ -2119,7 +2157,22 @@ function navigate(page) {
   if(page === "Recurring") window.OmniPocketManagement?.renderRecurring();
 }
 
+document.addEventListener("change", event => {
+  if(event.target.matches("#moneyOverviewPeriod"))renderMoneyOverview();
+});
 document.addEventListener("click", event => {
+  const drill=event.target.closest("[data-money-drill]");
+  if(drill){
+    const kind=drill.dataset.moneyDrill;
+    if(kind==="accounts"){navigate("Accounts");return;}
+    navigate("Activity");
+    const range=moneyOverviewPeriodRange($("moneyOverviewPeriod")?.value||"month");
+    $("activityFromDate").value=range.start;$("activityToDate").value=range.end;
+    $("activityTypeFilter").value=kind==="all"?"all":kind;
+    $("activitySearch").value="";
+    loadActivityCursorPage();
+    return;
+  }
   const pageButton=event.target.closest("[data-page]");
   if(pageButton){event.preventDefault();navigate(pageButton.dataset.page);return;}
   if(event.target.closest("#calendarPrev")){calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendarPage();return;}

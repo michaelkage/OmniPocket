@@ -146,4 +146,11 @@ assert(receiptRows.includes('dialog.querySelector("[data-receipt-copy]")'), "rec
 assert(receiptRows.includes('dialog.querySelector("[data-receipt-share]")'), "receipt share control must be wired");
 assert(receiptRows.includes('dialog.querySelector("[data-receipt-print]")'), "receipt print control must be wired");
 
+const overviewMarkup = fs.readFileSync("index.html", "utf8");
+assert(overviewMarkup.includes('id="moneyOverviewPeriod"'), "Home must expose a period selector for the Money Overview");
+assert(overviewMarkup.includes('id="moneyOverviewBudgets"') && overviewMarkup.includes('id="moneyOverviewRecurring"') && overviewMarkup.includes('id="moneyOverviewAccounts"'), "Money Overview must expose budget, recurring and account sections");
+assert(app.includes("function renderMoneyOverview()"), "Money Overview must be rendered from the canonical state");
+assert(app.includes("moneyOverviewPeriodRange"), "Money Overview must use explicit period boundaries");
+assert(app.includes('data-money-drill'), "Money Overview metrics must provide working Activity drill-down");
+assert(app.includes('renderMoneyOverview();'), "Money Overview must refresh with the main render cycle");
 console.log("OmniPocket static smoke tests passed");

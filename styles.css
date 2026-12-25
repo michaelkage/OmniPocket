@@ -2216,3 +2216,33 @@ body{background:var(--md-sys-color-background)}
 .management-empty p{margin:8px auto 16px;max-width:440px}
 .legend-dot.scheduled,.agenda-kind.scheduled{background:var(--md-sys-color-tertiary);color:var(--md-sys-color-on-tertiary)}
 @media(max-width:620px){.activity-summary{grid-template-columns:1fr}.activity-page-head{align-items:stretch}.activity-actions>*{flex:1}.activity-filter-actions>*{flex:1}}
+
+
+/* Money overview: one connected view of actual cash flow and planned commitments. */
+.money-overview{padding:22px;margin:18px 0 24px;border:1px solid var(--md-sys-color-outline);border-radius:22px;background:var(--md-sys-color-surface)}
+.money-overview-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.money-overview-head h2{font-size:22px;margin:5px 0}.money-overview-head p{margin:0}
+.money-period-control{display:grid;gap:5px;color:var(--md-sys-color-on-surface-variant);font-size:11px;font-weight:650}
+.money-period-control select{min-height:40px;padding:7px 32px 7px 11px;border:1px solid var(--md-sys-color-outline);border-radius:10px;background:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface)}
+.money-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.money-metric-card{display:grid;gap:7px;text-align:left;min-width:0;padding:15px;border:1px solid var(--md-sys-color-outline);border-radius:15px;background:var(--md-sys-color-surface-container-low);color:inherit;cursor:pointer}
+.money-metric-card:hover,.money-overview-row:hover,.money-account-row:hover{border-color:var(--md-sys-color-primary)}
+.money-metric-card>span,.money-metric-card small{font-size:11px;color:var(--md-sys-color-on-surface-variant)}
+.money-metric-card>strong{font-size:clamp(17px,2vw,24px);letter-spacing:-.04em;overflow-wrap:anywhere}
+.money-overview-lower{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.money-overview-lower>section{min-width:0;padding:15px;border:1px solid var(--md-sys-color-outline);border-radius:15px}
+.money-overview-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.money-overview-section-head>strong{font-size:13px}
+.money-overview-statline,.money-overview-row-static{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--md-sys-color-outline-variant);font-size:11px}
+.money-overview-statline{display:grid;gap:4px}.money-overview-statline span,.money-overview-row-static small{color:var(--md-sys-color-on-surface-variant)}
+.money-overview-row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px 0;border:0;border-bottom:1px solid var(--md-sys-color-outline-variant);background:transparent;color:inherit;text-align:left;cursor:pointer;font-size:11px}
+.money-overview-row-value{color:var(--md-sys-color-on-surface-variant);text-align:right}
+.money-overview-row>i{grid-column:1/-1;height:5px;border-radius:8px;background:var(--md-sys-color-surface-container-high);overflow:hidden}
+.money-overview-row>i>b{display:block;height:100%;border-radius:inherit;background:var(--md-sys-color-primary)}
+.money-overview-row>i>b.over{background:var(--md-sys-color-error)}
+.money-account-row{width:100%;border:0;border-bottom:1px solid var(--md-sys-color-outline-variant);background:transparent;color:inherit;text-align:left;cursor:pointer}
+.money-account-row>span{display:grid;gap:3px}.money-account-row>strong{font-size:12px;overflow-wrap:anywhere}
+.money-overview-empty{padding:14px 0;color:var(--md-sys-color-on-surface-variant);font-size:11px;line-height:1.5}
+.money-overview-note{margin:14px 0 0;color:var(--md-sys-color-on-surface-variant);font-size:10px;line-height:1.5}
+@media(max-width:850px){.money-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.money-overview-lower{grid-template-columns:1fr}}
+@media(max-width:420px){.money-overview{padding:15px}.money-metric-card{padding:12px}.money-overview-head h2{font-size:19px}}
