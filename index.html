@@ -472,6 +472,38 @@
           </div>
         </section>
       </div>
+
+      <div id="pageAI" class="page-view" hidden>
+        <section class="surface page-card omni-ai-page">
+          <div class="omni-ai-hero">
+            <div><span class="eyebrow">OMNIPOCKET INTELLIGENCE</span><h1>Omni AI</h1><p class="muted">Your financial co-pilot. Start with transaction recording; suggestions and approved actions come next.</p></div>
+            <span class="omni-ai-orbit" aria-hidden="true">✳</span>
+          </div>
+          <div class="omni-ai-grid">
+            <section class="omni-ai-panel">
+              <div class="widget-head"><div><span class="eyebrow">01 · CONNECT YOUR MODEL</span><h2>Bring your own key</h2></div><span class="status-chip" id="omniAiConnectionStatus">Not connected</span></div>
+              <p class="muted">This first release supports OpenAI-compatible chat-completions endpoints. Your API key stays in memory for this browser session and is never saved to OmniPocket storage.</p>
+              <form id="omniAiSettingsForm" class="form-grid">
+                <label>Provider endpoint<input id="omniAiEndpoint" type="url" value="https://api.openai.com/v1" autocomplete="url" required></label>
+                <label>Model<input id="omniAiModel" value="gpt-4o-mini" maxlength="100" required placeholder="Your provider's model ID"></label>
+                <label>API key · session only<input id="omniAiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your provider key" required></label>
+                <div class="dialog-actions"><button type="submit" class="primary">Connect for this session</button><button type="button" class="secondary" id="omniAiDisconnect">Disconnect</button></div>
+              </form>
+              <p class="page-footnote">Only send data you are comfortable sharing with your chosen AI provider. The provider's own API usage and privacy terms apply. Avoid using this on a shared or untrusted device.</p>
+            </section>
+            <section class="omni-ai-panel">
+              <div class="widget-head"><div><span class="eyebrow">02 · RECORD WITH AI</span><h2>Tell Omni what happened</h2></div><span class="status-chip">Review before saving</span></div>
+              <label class="omni-ai-prompt-label" for="omniAiPrompt">Describe an income or expense</label>
+              <textarea id="omniAiPrompt" rows="4" maxlength="1200" placeholder="I spent ₦8,500 on lunch today, paid from my GTBank account."></textarea>
+              <div class="omni-ai-examples"><button type="button" data-ai-example="I spent ₦8,500 on lunch today.">Expense example</button><button type="button" data-ai-example="I received ₦250,000 salary yesterday.">Income example</button></div>
+              <div class="dialog-actions"><button type="button" class="primary" id="omniAiParse" disabled>✳ Create transaction draft</button></div>
+              <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
+              <div id="omniAiDraft" class="omni-ai-draft" hidden></div>
+            </section>
+          </div>
+          <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">BUILT TO GROW</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available now · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Next · insights grounded in your ledger</small></div><div><strong>Approved actions</strong><small>Later · permissions, limits and audit trail</small></div><div><strong>Scheduled automations</strong><small>Later · explicit consent and a kill switch</small></div></div></section>
+        </section>
+      </div>
       <div id="pageMore" class="page-view" hidden>
           <section class="surface page-card">
             <div>
@@ -480,6 +512,7 @@
               <div class="muted">OmniPocket preferences and data tools.</div>
             </div>
             <div class="more-destinations">
+              <button type="button" data-page="AI"><span class="material-symbols-outlined">auto_awesome</span><span><strong>Omni AI</strong><small>Your BYOK financial co-pilot</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Services"><span class="material-symbols-outlined">grid_view</span><span><strong>Financial services</strong><small>Payments, USSD, data and currency conversion</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Accounts"><span class="material-symbols-outlined">account_balance_wallet</span><span><strong>Accounts</strong><small>Balances, bank connections and reconciliation</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Goals"><span class="material-symbols-outlined">flag</span><span><strong>Goals</strong><small>Targets and progress tracking</small></span><span class="material-symbols-outlined">chevron_right</span></button>
@@ -884,6 +917,7 @@
       <script src="goals-ui.js"></script>
       <script src="accounts-ui.js"></script>
       <script src="app.js"></script>
+      <script src="omni-ai.js"></script>
       <script src="management-ui.js"></script>
       <script src="v1-completion.js"></script>
       <script src="production-hardening.js"></script>
