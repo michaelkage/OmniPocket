@@ -1579,8 +1579,7 @@ function renderCalendarAgenda(){
   host.innerHTML=actualHtml+planHtml+estimateHtml||'<div class="empty-state">Nothing recorded, scheduled or estimated for this day.</div>';
 }
 function reportRange(period,now=new Date()){
-  const end=new Date(now.getFullYear(),now.getMonth()+1,0),start=new Date(end.getFullYear(),end.getMonth()-Number(period)+1,1);
-  if(period==="ytd")start.setMonth(0,1);
+  const end=new Date(now.getFullYear(),now.getMonth()+1,0),start=period==="ytd"?new Date(end.getFullYear(),0,1):new Date(end.getFullYear(),end.getMonth()-Number(period)+1,1);
   const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   return {start:key(start),end:key(end)};
 }
@@ -1609,6 +1608,7 @@ function renderFinancialReports(){
   const net=data.income-data.expenses,rate=data.income?net/data.income*100:null;
   $("reportKpis").innerHTML=[["Total income",fmt(data.income)],["Total expenses",fmt(data.expenses)],["Net cash flow",(net>=0?"+":"−")+fmt(Math.abs(net))],["Savings rate",rate===null?"—":rate.toFixed(1)+"%"]].map(([k,v])=>'<article class="report-kpi"><span>'+k+'</span><strong>'+escapeHtml(v)+'</strong></article>').join("");
   const max=Math.max(1,...data.months.flatMap(m=>[m.income,m.expenses]));
+  host.style.gridTemplateColumns="repeat("+Math.max(1,data.months.length)+",minmax(0,1fr))";
   host.innerHTML=data.months.map(m=>'<button type="button" class="report-month" data-report-month="'+m.key+'" aria-label="'+escapeHtml(m.label)+': income '+escapeHtml(fmt(m.income))+', expenses '+escapeHtml(fmt(m.expenses))+'"><span class="report-bars"><i class="report-income" style="height:'+Math.max(m.income?2:0,m.income/max*100).toFixed(1)+'%"></i><i class="report-expense" style="height:'+Math.max(m.expenses?2:0,m.expenses/max*100).toFixed(1)+'%"></i></span><small>'+escapeHtml(m.label)+'</small></button>').join("")||'<div class="empty-state">No recorded activity in this period.</div>';
   $("reportMonthlyTable").innerHTML='<table class="report-table"><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net</th></tr></thead><tbody>'+data.months.slice().reverse().map(m=>'<tr><td><button type="button" class="report-link" data-report-month="'+m.key+'">'+escapeHtml(m.label)+'</button></td><td>'+escapeHtml(fmt(m.income))+'</td><td>'+escapeHtml(fmt(m.expenses))+'</td><td>'+escapeHtml((m.net>=0?"+":"−")+fmt(Math.abs(m.net)))+'</td></tr>').join("")+'</tbody></table>';
   const maxCategory=Math.max(1,...data.categories.map(x=>x[1]));
@@ -2219,7 +2219,7 @@ document.addEventListener("click", event => {
   const reportCategory=event.target.closest("[data-report-category]");
   if(reportMonth||reportCategory){
     navigate("Activity");
-    const range=reportMonth?{start:reportMonth.dataset.reportMonth+"-01",end:new Date(Number(reportMonth.dataset.reportMonth.slice(0,4)),Number(reportMonth.dataset.reportMonth.slice(5,7)),0).toISOString().slice(0,10)}:reportRange($("reportPeriod")?.value||"12");
+    const range=reportMonth?{start:reportMonth.dataset.reportMonth+"-01",end:reportMonth.dataset.reportMonth+"-"+String(new Date(Number(reportMonth.dataset.reportMonth.slice(0,4)),Number(reportMonth.dataset.reportMonth.slice(5,7)),0).getDate()).padStart(2,"0")}:reportRange($("reportPeriod")?.value||"12");
     $("activityFromDate").value=range.start;$("activityToDate").value=range.end;
     $("activityTypeFilter").value=reportCategory?"expense":"all";
     $("activityCategoryFilter").value=reportCategory?reportCategory.dataset.reportCategory:"all";
