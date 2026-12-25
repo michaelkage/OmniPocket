@@ -63,3 +63,7 @@ The web app includes dedicated **Budgets** and **Recurring payments** workspaces
 ## Financial services experience
 
 The primary Services workspace puts payments, GTBank USSD shortcuts (data purchase, balance check, bank transfers and Kuda top-up) and a standalone FX converter ahead of optional personal-finance tracking. USSD handoffs open the device dialer and are completed by the bank or mobile operator; OmniPocket does not claim that a dialer handoff is a successful payment. The FX tool uses the app's current cached/live rate matrix and labels the result as indicative. The web client cannot select a SIM or verify USSD completion; the native Android DadPay SIM-routing layer remains the platform for explicit SIM selection.
+
+## Nigerian mobile services
+
+The native Android Services shortcuts support per-SIM handoff for airtime recharge, data-plan menus, airtime/data balance checks and sharing. The web Services workspace offers the same harmonised USSD starting codes where a phone dialer is available. Codes are based on the Nigerian Communications Commission's harmonised short-code publications: `*310#` airtime balance, `*311#` credit recharge, `*312#` data plan, `*321#` sharing, and `*323#` data-plan balance. Carrier menus, bundle catalogue, prices and final purchase confirmation remain with the mobile network. GTBank's separate `*737*4#` data-purchase route remains available as a distinct bank-funded option.

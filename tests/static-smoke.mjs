@@ -168,3 +168,12 @@ assert(html.includes('data-page="Services"'), "Services must be a primary naviga
 assert(app.includes("function renderServicesFx()"), "services FX converter must use the financial engine");
 assert(app.includes('launchUssd("*737*4#")'), "GTBank data shortcut must use the established USSD code");
 assert(app.includes("function launchUssd(code)"), "USSD handoffs must be validated before opening the dialer");
+
+const androidHome = fs.readFileSync("android/app/src/main/java/com/dadpay/ui/screens/NativeWealthScreen.kt", "utf8");
+const androidMobile = fs.readFileSync("android/app/src/main/java/com/dadpay/ui/components/DataBalanceShortcutsCard.kt", "utf8");
+const carrierCodes = fs.readFileSync("android/app/src/main/java/com/dadpay/telecom/CarrierDataBalance.kt", "utf8");
+assert(androidHome.includes('Text("Everyday services"') && androidHome.indexOf('Text("Everyday services"') < androidHome.indexOf("if (preview != null)"), "native everyday services must render independently of wealth backup import");
+assert(androidMobile.includes("CarrierDataBalance.DATA_PLAN_CODE") && androidMobile.includes("sim.subscriptionId"), "native mobile actions must route through each selected SIM");
+for (const code of ['"*310#"', '"*311#"', '"*312#"', '"*321#"', '"*323#"']) assert(carrierCodes.includes(code), "NCC mobile code missing: " + code);
+for (const action of ["airtime-recharge","check-airtime-balance","check-data-balance","share-mobile","gtbank-buy-data"]) assert(html.includes('data-service-action="' + action + '"'), "mobile service action missing: " + action);
+assert(app.includes('launchUssd("*312#")') && app.includes('launchUssd("*311#")'), "web mobile service actions must use harmonised NCC codes");
