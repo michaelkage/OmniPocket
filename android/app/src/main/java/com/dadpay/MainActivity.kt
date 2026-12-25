@@ -404,6 +404,8 @@ private fun OmniPocketApp() {
                 onTopUpKuda = { navController.navigate(amountRoute(TransactionMode.KUDA_TOPUP)) },
                 sims = sims,
                 preferredSimId = preferredSimId,
+                selectedBankIds = selectedBankIds,
+                selectedOperators = selectedOperators,
                 onDial = { code -> dial(code) },
                 onDialOnSim = { code, subscriptionId -> dial(code, subscriptionId) }
             )

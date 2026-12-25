@@ -8,6 +8,17 @@ import org.junit.Test
 
 class UssdEngineTest {
     @Test
+    fun bankDirectoryContainsMultipleBankSpecificMenus() {
+        assertEquals("*737#", BankUssdDirectory.find("gtbank")?.menuCode)
+        assertEquals("*901#", BankUssdDirectory.find("access")?.menuCode)
+        assertEquals("*966#", BankUssdDirectory.find("zenith")?.menuCode)
+        assertEquals("*919#", BankUssdDirectory.find("uba")?.menuCode)
+        assertEquals("*894#", BankUssdDirectory.find("firstbank")?.menuCode)
+        assertEquals(14, BankUssdDirectory.banks.size)
+        assertEquals(null, BankUssdDirectory.find("unknown"))
+    }
+
+    @Test
     fun buildsGtBankTransfer() {
         assertEquals(
             "*737*1*5000*0123456789#",

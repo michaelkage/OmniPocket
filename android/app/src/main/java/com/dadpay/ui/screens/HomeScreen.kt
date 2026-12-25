@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dadpay.telecom.UssdEngine
+import com.dadpay.telecom.BankUssdDirectory
 import com.dadpay.models.SimInfo
 import com.dadpay.ui.components.BigOutlinedButton
 import com.dadpay.ui.components.DashboardActionCard
@@ -36,6 +37,8 @@ fun HomeScreen(
     onImportWealthBackup: () -> Unit,
     sims: List<SimInfo>,
     preferredSimId: Int?,
+    selectedBankIds: Set<String>,
+    selectedOperators: Set<String>,
     onDial: (String) -> Unit,
     onDialOnSim: (String, Int) -> Unit
 ) {
@@ -92,14 +95,17 @@ fun HomeScreen(
             color = DadPayOrange,
             height = 112
         )
-        DashboardActionCard(
-            title = "BUY DATA WITH GTBANK",
-            subtitle = "Open the GTBank banking data menu",
-            onClick = { onDial(UssdEngine.BUY_DATA) },
-            color = DadPayCharcoal,
-            height = 82,
-            outlined = true
-        )
+        Text("YOUR BANKS · USSD", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
+        BankUssdDirectory.banks.filter { it.id in selectedBankIds }.forEach { bank ->
+            DashboardActionCard(
+                title = bank.name.uppercase(),
+                subtitle = "Open ${bank.name} banking · ${bank.menuCode}",
+                onClick = { onDial(bank.menuCode) },
+                color = DadPayCharcoal,
+                height = 76,
+                outlined = true
+            )
+        }
         DashboardActionCard(
             title = "TOP UP KUDA",
             subtitle = "Prepare a Kuda top-up through GTBank",
@@ -134,8 +140,14 @@ fun HomeScreen(
             preferredSimId = preferredSimId,
             onCheckGtBank = { onDial("*737#") }
         )
+        val chosenSims = if (selectedOperators.isEmpty()) sims else sims.filter { sim ->
+            selectedOperators.any { selected ->
+                sim.carrierName.contains(selected.substringBefore(" / "), ignoreCase = true) ||
+                    (selected.startsWith("9mobile") && (sim.carrierName.contains("9mobile", true) || sim.carrierName.contains("T2", true)))
+            }
+        }
         DataBalanceShortcutsCard(
-            sims = sims,
+            sims = chosenSims,
             onDialOnSim = onDialOnSim
         )
     }
