@@ -18,6 +18,7 @@
     host.dataset.tone = tone || "neutral";
   }
   function quote(message) { const host=$("servicePurchaseQuote"); if(host)host.textContent=message; }
+  function updateAirtimeQuote() { const amount=Number($("servicePurchaseAmount")?.value); if(Number.isSafeInteger(amount)&&amount>=50&&amount<=100000){ quote("You will pay "+new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(amount)+" for this airtime top-up. Confirm the recipient before checkout."); } else quote("Enter an airtime amount between ₦50 and ₦100,000."); }
   function busy(value) {
     state.loading = value;
     const submit=$("servicePurchaseSubmit"),load=$("serviceLoadBundles");
@@ -134,7 +135,7 @@
     $("serviceLoadBundles")?.addEventListener("click",loadCatalog);
     $("serviceCheckStatus")?.addEventListener("click",checkLastPayment);
     $("servicePurchaseBundle")?.addEventListener("change",()=>{const option=$("servicePurchaseBundle").selectedOptions[0];if(option?.dataset.amount)quote("Current provider price: "+new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(option.dataset.amount))+". Price is checked again before checkout.");busy(false);});
-    $("servicePurchaseAmount")?.addEventListener("input",()=>busy(false));
+    $("servicePurchaseAmount")?.addEventListener("input",()=>{updateAirtimeQuote();busy(false);});
     $("serviceCheckoutForm")?.addEventListener("submit",createCheckout);
     setKind("data");
     verifyReturn();

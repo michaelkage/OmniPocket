@@ -223,7 +223,7 @@ assert.match(app, /providerAccountId: t\.external\.providerAccountId \|\| null/)
 assert.match(app, /t\.external\.providerAccountId \|\| account\(t\.sourceAccountId\)/);
 assert.match(bankConnection, /external:\{provider:"mono",providerAccountId:String\(monoAccountId\),providerTransactionId:String\(pid\)/);
 
-assert.ok(config.includes("[functions.mono-account-lifecycle]\\nverify_jwt = true"));
+assert.ok(config.includes("[functions.mono-account-lifecycle]" + String.fromCharCode(10) + "verify_jwt = true"));
 const lifecycle = fs.readFileSync("supabase/functions/mono-account-lifecycle/index.ts","utf8");
 assert.ok(lifecycle.includes('body?.action !== "unlink"'));
 assert.ok(lifecycle.includes('.eq("id", body.connectionId)'));
