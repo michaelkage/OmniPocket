@@ -2224,7 +2224,7 @@ document.addEventListener("click",e=>{
 });
 
 function navigate(page) {
-  const names = ["Home","Services","Accounts","Goals","Activity","Payments","Calendar","Insights","Budgets","Recurring","More"];
+  const names = ["Home","Services","Accounts","Goals","Activity","Payments","Calendar","Insights","Budgets","Recurring","AI","More"];
   names.forEach(name => {
     const view = $("page"+name);
     if (view) view.hidden = name !== page;
