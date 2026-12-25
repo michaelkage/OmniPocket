@@ -1,3 +1,4 @@
+
 [functions.mono-webhook]
 verify_jwt = false
 
@@ -12,4 +13,9 @@ verify_jwt = true
 
 [functions.fx-rates]
 verify_jwt = false
-\n[functions.mono-account-lifecycle]\nverify_jwt = true\n
+
+[functions.mono-account-lifecycle]
+verify_jwt = true
+
+[functions.service-checkout]
+verify_jwt = false
