@@ -5,7 +5,7 @@ const files = [
   "index.html", "styles.css", "sw.js", "manifest.webmanifest", "favicon.svg", "_build.js",
   "app.js", "management-ui.js", "domain.js", "storage.js", "bus.js", "bank-core.js", "architecture.js",
   "diagnostics.js", "v1-completion.js", "production-hardening.js", "financial-services.js",
-  "supabase-client.js",
+  "supabase-client.js", "service-checkout.js",
   "bank-connection.js",
   "bank-sync-ui.js",
   "payments-ui.js",
@@ -21,13 +21,14 @@ const html = fs.readFileSync("index.html", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const build = fs.readFileSync("_build.js", "utf8");
 
-for (const marker of ["supabase-js", "bank-core.js", "architecture.js", "diagnostics.js"]) {
+for (const marker of ["supabase-js", "bank-core.js", "architecture.js", "diagnostics.js", "service-checkout.js"]) {
   assert(html.includes(marker), `Missing integration marker: ${marker}`);
 }
 const management = fs.readFileSync("management-ui.js", "utf8");
 assert(management.includes("function recordAsPaid"), "recurring schedules must support deliberate ledger recording");
 assert(management.includes("engine().budgetUsage"), "budget UI must use the canonical financial budget calculation");
 assert(management.includes("recurringOccurrenceDate"), "recurring ledger writes must be idempotent by occurrence");
+assert(app.includes('window.openServiceCheckout?.("data")'), "buy-data quick action must open direct service checkout");
 assert(app.includes("calendarScheduledMap.get(date)"), "calendar agenda must show each scheduled occurrence");
 assert(!fs.readFileSync("index.html", "utf8").includes('id="quickCategory" list="quickCategoryOptions" maxlength="80" required'), "hidden transfer category input must not block submission");
 const allApp = [app, management, fs.readFileSync("bank-connection.js", "utf8"), fs.readFileSync("bank-sync-ui.js", "utf8"), fs.readFileSync("payments-ui.js", "utf8"), fs.readFileSync("quick-entry-ui.js", "utf8"), fs.readFileSync("transfer-helpers.js", "utf8"), fs.readFileSync("goals-ui.js", "utf8"), fs.readFileSync("accounts-ui.js", "utf8"), fs.readFileSync("importer.js", "utf8")].join("\n");
@@ -59,7 +60,7 @@ assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(client + app), "Supabase URL m
 // otherwise the PWA serves index.html in place of the missing JS when offline.
 const sw = fs.readFileSync("sw.js", "utf8");
 assert(/const CACHE="omnipocket-shell-v\d+"/.test(sw), "service worker must version its shell cache");
-assert(sw.includes('const CACHE="omnipocket-shell-v26"'), "shell cache must be bumped when the app shell changes");
+assert(sw.includes('const CACHE="omnipocket-shell-v27"'), "shell cache must be bumped when the app shell changes");
 const cacheLine = sw.split("\n").find(line => line.includes("const ASSETS="));
 assert(cacheLine, "sw.js must declare an ASSETS list");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {

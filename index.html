@@ -258,9 +258,25 @@
 <button type="button" class="service-action" data-service-action="kuda-topup"><span class="material-symbols-outlined">wallet</span><strong>Top up Kuda</strong><small>Prepare a GTBank-to-Kuda USSD code</small></button>
 <button type="button" class="service-action" data-service-action="custom-ussd"><span class="material-symbols-outlined">dialpad</span><strong>Other USSD code</strong><small>Open a code supplied by your bank or network</small></button>
 </div><p class="page-footnote">USSD actions open your device dialer. Your bank or mobile operator handles the transaction, and OmniPocket cannot confirm completion from the dialer. Available codes depend on your bank, account and network.</p></div>
+
+<div class="services-section service-checkout-section" id="serviceCheckoutSection">
+  <div class="section-heading"><div><span class="eyebrow">DIRECT PURCHASE · SECURE CHECKOUT</span><h2>Buy airtime or data in OmniPocket</h2><p class="muted">Choose a network, recipient and product. Review the exact amount, then pay securely before we submit the top-up.</p></div></div>
+  <form id="serviceCheckoutForm" class="service-checkout-form">
+    <label>What do you want to buy?<select id="servicePurchaseKind" name="kind"><option value="data">Mobile data</option><option value="airtime">Airtime</option></select></label>
+    <label>Mobile network<select id="servicePurchaseNetwork" name="network"><option value="mtn">MTN</option><option value="airtel">Airtel</option><option value="glo">Glo</option><option value="9mobile">9mobile / T2</option></select></label>
+    <label>Recipient phone number<input id="servicePurchasePhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="08012345678" pattern="0[789][01][0-9]{8}" maxlength="11" required></label>
+    <label>Email for payment receipt<input id="servicePurchaseEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <label id="servicePurchaseAmountWrap" hidden>Airtime amount (NGN)<input id="servicePurchaseAmount" name="amount" type="number" min="50" max="100000" step="1" inputmode="numeric" placeholder="500"></label>
+    <label id="servicePurchaseBundleWrap">Choose data bundle<select id="servicePurchaseBundle" name="variationCode" required disabled><option value="">Load bundles first</option></select></label>
+    <div class="service-checkout-quote" id="servicePurchaseQuote" aria-live="polite">Select a network to load the current provider catalogue.</div>
+    <div class="service-checkout-status" id="servicePurchaseStatus" role="status" aria-live="polite">Secure checkout is available when OmniPocket's payment and VTpass provider credentials are configured.</div>
+    <div class="service-checkout-actions"><button type="button" class="secondary" id="serviceLoadBundles">Load current bundles</button><button type="submit" class="primary" id="servicePurchaseSubmit" disabled>Continue to secure payment</button></div>
+    <p class="page-footnote">The payment is verified server-side before the airtime/data request is sent to the network provider. A pending or uncertain provider response is reconciled using the same reference; OmniPocket will not blindly resend a top-up.</p>
+  </form>
+</div>
 <div class="services-section"><div class="section-heading"><div><span class="eyebrow">MOBILE & NETWORK</span><h2>Airtime, data & SIM services</h2><p class="muted">Open your network's own menu. Select the SIM on your phone if prompted.</p></div></div><div class="service-action-grid">
-<button type="button" class="service-action service-action-primary" data-service-action="buy-data"><span class="material-symbols-outlined">wifi</span><strong>Buy data bundle</strong><small>Open the NCC harmonised data-plan menu · *312#</small></button>
-<button type="button" class="service-action" data-service-action="airtime-recharge"><span class="material-symbols-outlined">phone-android</span><strong>Airtime recharge</strong><small>Open the network credit-recharge menu · *311#</small></button>
+<button type="button" class="service-action service-action-primary" data-service-action="buy-data-ussd"><span class="material-symbols-outlined">wifi</span><strong>Use network data menu</strong><small>Open the NCC harmonised data-plan menu · *312#</small></button>
+<button type="button" class="service-action" data-service-action="airtime-recharge-ussd"><span class="material-symbols-outlined">phone-android</span><strong>Use network recharge menu</strong><small>Open the network credit-recharge menu · *311#</small></button>
 <button type="button" class="service-action" data-service-action="check-airtime-balance"><span class="material-symbols-outlined">account_balance_wallet</span><strong>Airtime balance</strong><small>Check your mobile credit · *310#</small></button>
 <button type="button" class="service-action" data-service-action="check-data-balance"><span class="material-symbols-outlined">data_usage</span><strong>Data balance</strong><small>Check remaining data · *323#</small></button>
 <button type="button" class="service-action" data-service-action="share-mobile"><span class="material-symbols-outlined">share</span><strong>Share airtime / data</strong><small>Open the network sharing menu · *321#</small></button>
@@ -858,6 +874,7 @@
       <script src="bank-core.js"></script>
       <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
       <script src="supabase-client.js"></script>
+      <script src="service-checkout.js"></script>
       <script src="bank-connection.js"></script>
       <script src="bank-sync-ui.js"></script>
       <script src="payments-ui.js"></script>
