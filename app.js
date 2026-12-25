@@ -1578,6 +1578,57 @@ function renderCalendarAgenda(){
   const estimateHtml=estimates.map(p=>'<div class="agenda-row"><span class="agenda-kind estimated">Estimate</span><span class="agenda-copy"><strong>'+escapeHtml(p.label)+'</strong><small>'+escapeHtml(p.cadence+' · based on '+p.occurrences+' past transactions')+'</small></span><strong>'+escapeHtml(state.settings.privacyHidden?"••••":money(p.averageAmount,p.currency))+'</strong></div>').join("");
   host.innerHTML=actualHtml+planHtml+estimateHtml||'<div class="empty-state">Nothing recorded, scheduled or estimated for this day.</div>';
 }
+function reportRange(period,now=new Date()){
+  const end=new Date(now.getFullYear(),now.getMonth()+1,0),start=new Date(end.getFullYear(),end.getMonth()-Number(period)+1,1);
+  if(period==="ytd")start.setMonth(0,1);
+  const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  return {start:key(start),end:key(end)};
+}
+function reportData(period){
+  const range=reportRange(period),currency=state.settings.baseCurrency,months=[],byCategory=new Map();
+  const start=new Date(range.start+"T12:00:00"),end=new Date(range.end+"T12:00:00");
+  for(let d=new Date(start.getFullYear(),start.getMonth(),1);d<=end;d.setMonth(d.getMonth()+1)){
+    const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    months.push({key,label:d.toLocaleDateString(undefined,{month:"short",year:"2-digit"}),income:0,expenses:0,net:0,count:0});
+  }
+  const monthMap=new Map(months.map(m=>[m.key,m]));
+  const valid=tx=>!["needs_review","superseded"].includes(String(tx.status||"").toLowerCase())&&!["pending","failed","reversed"].includes(String(tx.bankStatus||"").toLowerCase());
+  for(const tx of state.transactions||[]){
+    const date=String(tx.date||"");if(date<range.start||date>range.end||!valid(tx)||!["income","expense"].includes(tx.type))continue;
+    const month=monthMap.get(date.slice(0,7));if(!month)continue;
+    const value=OmniPocketEngine.convert(state,Math.abs(Number(tx.amount)||0),tx.currency||currency,currency,tx.fxRate);
+    if(tx.type==="income")month.income+=value;else{month.expenses+=value;const cat=String(tx.category||"Uncategorised").trim()||"Uncategorised";byCategory.set(cat,(byCategory.get(cat)||0)+value);}
+    month.count++;
+  }
+  months.forEach(m=>m.net=m.income-m.expenses);
+  return {range,months,categories:[...byCategory].sort((a,b)=>b[1]-a[1]),income:months.reduce((s,m)=>s+m.income,0),expenses:months.reduce((s,m)=>s+m.expenses,0),count:months.reduce((s,m)=>s+m.count,0)};
+}
+function renderFinancialReports(){
+  const host=$("reportMonthlyChart");if(!host)return;
+  const period=$("reportPeriod")?.value||"12",data=reportData(period),hidden=state.settings.privacyHidden,fmt=v=>hidden?"••••":money(v,state.settings.baseCurrency);
+  const net=data.income-data.expenses,rate=data.income?net/data.income*100:null;
+  $("reportKpis").innerHTML=[["Total income",fmt(data.income)],["Total expenses",fmt(data.expenses)],["Net cash flow",(net>=0?"+":"−")+fmt(Math.abs(net))],["Savings rate",rate===null?"—":rate.toFixed(1)+"%"]].map(([k,v])=>'<article class="report-kpi"><span>'+k+'</span><strong>'+escapeHtml(v)+'</strong></article>').join("");
+  const max=Math.max(1,...data.months.flatMap(m=>[m.income,m.expenses]));
+  host.innerHTML=data.months.map(m=>'<button type="button" class="report-month" data-report-month="'+m.key+'" aria-label="'+escapeHtml(m.label)+': income '+escapeHtml(fmt(m.income))+', expenses '+escapeHtml(fmt(m.expenses))+'"><span class="report-bars"><i class="report-income" style="height:'+Math.max(m.income?2:0,m.income/max*100).toFixed(1)+'%"></i><i class="report-expense" style="height:'+Math.max(m.expenses?2:0,m.expenses/max*100).toFixed(1)+'%"></i></span><small>'+escapeHtml(m.label)+'</small></button>').join("")||'<div class="empty-state">No recorded activity in this period.</div>';
+  $("reportMonthlyTable").innerHTML='<table class="report-table"><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net</th></tr></thead><tbody>'+data.months.slice().reverse().map(m=>'<tr><td><button type="button" class="report-link" data-report-month="'+m.key+'">'+escapeHtml(m.label)+'</button></td><td>'+escapeHtml(fmt(m.income))+'</td><td>'+escapeHtml(fmt(m.expenses))+'</td><td>'+escapeHtml((m.net>=0?"+":"−")+fmt(Math.abs(m.net)))+'</td></tr>').join("")+'</tbody></table>';
+  const maxCategory=Math.max(1,...data.categories.map(x=>x[1]));
+  $("reportCategoryBreakdown").innerHTML=data.categories.length?data.categories.slice(0,10).map(([name,value])=>'<button type="button" class="report-category" data-report-category="'+escapeHtml(name)+'"><span><strong>'+escapeHtml(name)+'</strong><b>'+escapeHtml(fmt(value))+'</b></span><i><em style="width:'+(value/maxCategory*100).toFixed(1)+'%"></em></i></button>').join(""):'<div class="empty-state">No recorded expenses in this period.</div>';
+  const last=data.months.slice(-1)[0],prev=data.months.slice(-2)[0],comparison=$("reportComparison");
+  if(last&&prev){
+    const delta=(current,previous)=>previous?((current-previous)/Math.abs(previous))*100:null;
+    const incomeDelta=delta(last.income,prev.income),expenseDelta=delta(last.expenses,prev.expenses);
+    const label=v=>v===null?"No prior baseline":(v>0?"+":"")+v.toFixed(1)+"%";
+    comparison.innerHTML='<div class="report-comparison-row"><span>Income · '+escapeHtml(last.label)+'</span><strong>'+escapeHtml(label(incomeDelta))+'</strong></div><div class="report-comparison-row"><span>Expenses · '+escapeHtml(last.label)+'</span><strong>'+escapeHtml(label(expenseDelta))+'</strong></div><p class="muted report-comparison-note">Compared with '+escapeHtml(prev.label)+'. A rise in expenses is not automatically a negative signal; review the categories and context.</p>';
+  }else comparison.innerHTML='<div class="empty-state">More than one month is needed for comparison.</div>';
+  host.dataset.period=period;
+}
+function exportFinancialReport(){
+  const data=reportData($("reportPeriod")?.value||"12"),cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const rows=[["Month","Income","Expenses","Net","Currency"],...data.months.map(m=>[m.key,m.income.toFixed(2),m.expenses.toFixed(2),(m.income-m.expenses).toFixed(2),state.settings.baseCurrency]),[],["Category","Expenses","Currency"],...data.categories.map(([name,value])=>[name,value.toFixed(2),state.settings.baseCurrency])];
+  const csv=rows.map(r=>r.map(cell).join(",")).join("\r\n"),blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="omnipocket-financial-report-"+today()+".csv";link.click();URL.revokeObjectURL(url);
+}
+
 function renderInsightsPage(){
   const kpis=$("insightsKpis");if(!kpis)return;
   const summary=OmniPocketEngine.spendingSummary(state,30),flow=OmniPocketEngine.flowSummary(state,30),change=OmniPocketEngine.wealthChange(state,30),forecast=OmniPocketEngine.monthEndForecast(state,new Date());
@@ -1589,6 +1640,7 @@ function renderInsightsPage(){
   if(trend){const points=history.slice(-30);const maxValue=Math.max(1,...points.map(p=>Number(p.value)||0));trend.innerHTML=points.length?'<div class="trend-bars">'+points.map(p=>'<div class="trend-bar-wrap" title="'+escapeHtml(p.date)+' · '+escapeHtml(fmt(p.value))+'"><i style="height:'+Math.max(3,(Number(p.value)||0)/maxValue*100)+'%"></i></div>').join("")+'</div><div class="muted">'+escapeHtml(points[0].date)+' <span>→</span> '+escapeHtml(points[points.length-1].date)+'</div>':'<div class="empty-state">Historical snapshots will appear here as your wealth history builds.</div>';}
   $("insightsForecast").innerHTML='<div class="forecast-primary"><span class="muted">Estimated month-end balance</span><strong>'+escapeHtml(fmt(forecast.projectedBalance))+'</strong><small>'+escapeHtml(forecast.confidence+' confidence · '+forecast.sampleTransactions+' transactions observed')+'</small></div>';
   const signals=financialInsights();$("insightsSignals").innerHTML=signals.length?signals.slice(0,6).map(x=>'<div class="financial-signal">'+escapeHtml(x)+'</div>').join(""):'<div class="empty-state">No new signals. Keep recording activity to build context.</div>';
+  renderFinancialReports();
 }
 
 function moneyOverviewPeriodRange(period, now = new Date()) {
@@ -2160,8 +2212,19 @@ function navigate(page) {
 
 document.addEventListener("change", event => {
   if(event.target.matches("#moneyOverviewPeriod"))renderMoneyOverview();
+  if(event.target.matches("#reportPeriod"))renderFinancialReports();
 });
 document.addEventListener("click", event => {
+  const reportMonth=event.target.closest("[data-report-month]");
+  const reportCategory=event.target.closest("[data-report-category]");
+  if(reportMonth||reportCategory){
+    navigate("Activity");
+    const range=reportMonth?{start:reportMonth.dataset.reportMonth+"-01",end:new Date(Number(reportMonth.dataset.reportMonth.slice(0,4)),Number(reportMonth.dataset.reportMonth.slice(5,7)),0).toISOString().slice(0,10)}:reportRange($("reportPeriod")?.value||"12");
+    $("activityFromDate").value=range.start;$("activityToDate").value=range.end;
+    $("activityTypeFilter").value=reportCategory?"expense":"all";
+    $("activityCategoryFilter").value=reportCategory?reportCategory.dataset.reportCategory:"all";
+    $("activitySearch").value="";loadActivityCursorPage();return;
+  }
   const drill=event.target.closest("[data-money-drill]");
   if(drill){
     const kind=drill.dataset.moneyDrill;
@@ -2634,6 +2697,7 @@ $("activityAddExpense")?.addEventListener("click",()=>openQuick("expense"));
 $("activityAddIncome")?.addEventListener("click",()=>openQuick("income"));
 $("activityAddTransfer")?.addEventListener("click",()=>openQuick("transfer"));
 $("activityExportCsv")?.addEventListener("click",exportActivityCsv);
+$("reportExportCsv")?.addEventListener("click",exportFinancialReport);
 $("activityClearFilters")?.addEventListener("click",clearActivityFilters);
 $("paymentButton")?.addEventListener("click",openPaymentFlow);document.addEventListener("click",e=>{const b=e.target.closest("[data-demo-scenario]");if(b)simulateDemoBankScenario(b.dataset.demoScenario);});$("paymentSubmit")?.addEventListener("click",submitOmniPayment);
 document.querySelectorAll("[data-dashboard-quick]").forEach(button => {

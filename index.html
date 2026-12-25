@@ -411,6 +411,16 @@
         <section class="page-card">
           <div class="page-heading"><div><span class="eyebrow">UNDERSTAND YOUR MONEY</span><h1>Insights</h1><p class="page-intro">A clear read on cash flow, spending and wealth trends.</p></div></div>
           <div class="insights-kpis" id="insightsKpis"></div>
+          <section class="reports-workspace" aria-labelledby="reportsTitle">
+            <div class="reports-heading"><div><span class="eyebrow">LEDGER-BASED REPORTING</span><h2 id="reportsTitle">Financial reports</h2><p class="muted">Compare recorded cash flow, track category movement and export the figures behind every chart.</p></div><div class="reports-actions"><label>Period<select id="reportPeriod"><option value="12">Last 12 months</option><option value="6">Last 6 months</option><option value="24">Last 24 months</option><option value="ytd">Year to date</option></select></label><button type="button" class="secondary" id="reportExportCsv"><span class="material-symbols-outlined">download</span> Export report</button></div></div>
+            <div id="reportKpis" class="reports-kpis"></div>
+            <div class="reports-grid">
+              <article class="report-panel report-wide"><div class="section-heading"><div><span class="eyebrow">MONTHLY PERFORMANCE</span><h3>Income vs expenses</h3></div><span class="muted">Recorded transactions only</span></div><div id="reportMonthlyChart" class="report-monthly-chart"></div><div class="report-legend"><span><i class="income-key"></i> Income</span><span><i class="expense-key"></i> Expenses</span></div><div id="reportMonthlyTable" class="report-table-wrap"></div></article>
+              <article class="report-panel"><div class="section-heading"><div><span class="eyebrow">SPENDING MIX</span><h3>Category breakdown</h3></div></div><div id="reportCategoryBreakdown"></div></article>
+              <article class="report-panel"><div class="section-heading"><div><span class="eyebrow">PERIOD COMPARISON</span><h3>Month-on-month</h3></div></div><div id="reportComparison"></div></article>
+            </div>
+            <p class="page-footnote">Reports convert recorded amounts to your base currency using available FX data. Pending, failed, reversed, superseded and review-only transactions are excluded. Transfers are not income or spending.</p>
+          </section>
           <div class="insights-layout">
             <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">SPENDING BREAKDOWN</span><h2>Where it went</h2></div><span class="muted">Last 30 days</span></div><div id="insightsSpending" class="stack"></div></article>
             <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">WEALTH HISTORY</span><h2>Net worth trend</h2></div><span class="muted">Up to 90 days</span></div><div id="insightsTrend" class="insights-trend"></div></article>

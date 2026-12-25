@@ -59,7 +59,7 @@ assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(client + app), "Supabase URL m
 // otherwise the PWA serves index.html in place of the missing JS when offline.
 const sw = fs.readFileSync("sw.js", "utf8");
 assert(/const CACHE="omnipocket-shell-v\d+"/.test(sw), "service worker must version its shell cache");
-assert(sw.includes('const CACHE="omnipocket-shell-v23"'), "shell cache must be bumped when the app shell changes");
+assert(sw.includes('const CACHE="omnipocket-shell-v24"'), "shell cache must be bumped when the app shell changes");
 const cacheLine = sw.split("\n").find(line => line.includes("const ASSETS="));
 assert(cacheLine, "sw.js must declare an ASSETS list");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {
@@ -153,4 +153,11 @@ assert(app.includes("function renderMoneyOverview()"), "Money Overview must be r
 assert(app.includes("moneyOverviewPeriodRange"), "Money Overview must use explicit period boundaries");
 assert(app.includes('data-money-drill'), "Money Overview metrics must provide working Activity drill-down");
 assert(app.includes('renderMoneyOverview();'), "Money Overview must refresh with the main render cycle");
+const reportMarkup = fs.readFileSync("index.html", "utf8");
+assert(reportMarkup.includes('id="reportPeriod"') && reportMarkup.includes('id="reportExportCsv"'), "Insights must expose report period and CSV export controls");
+assert(reportMarkup.includes('id="reportMonthlyChart"') && reportMarkup.includes('id="reportCategoryBreakdown"') && reportMarkup.includes('id="reportComparison"'), "Financial reports must include monthly, category and comparison views");
+assert(app.includes("function reportData(period)"), "Financial reports must aggregate ledger data by period");
+assert(app.includes("function exportFinancialReport()"), "Financial reports must support CSV export");
+assert(app.includes("data-report-category") && app.includes("data-report-month"), "Report rows and categories must drill into Activity");
+assert(app.includes("renderFinancialReports();"), "Financial reports must refresh when the Insights page renders");
 console.log("OmniPocket static smoke tests passed");
