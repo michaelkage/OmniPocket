@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#F7F4EF">
+  <meta name="description" content="OmniPocket — local-first multi-currency wealth tracker.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght,GRAD@8..144,25..151,100..1000,-200..150&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "@material/material-color-utilities": "https://esm.run/@material/material-color-utilities",
+      "@material/web": "https://esm.run/@material/web"
+    }
+  }
+  </script>
+  <script type="module" src="theme.mjs" defer></script>
+  <title>OmniPocket</title>
+</head>
+<body>
+  <div class="app-shell" data-app-root>
+    <header class="topbar">
+      <button type="button" class="icon-button" id="menuButton" aria-label="Open menu">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
+      <div class="brand">
+        <span class="brand-mark">◎</span>
+        <span>OmniPocket</span>
+      </div>
+      <button type="button" class="icon-button" id="privacyButton" aria-label="Hide balances">
+        <span class="material-symbols-outlined">visibility_off</span>
+      </button>
+    </header>
+    <main class="main-content">
+      <div id="pageHome" class="page-view"><section class="home-services surface"><div><span class="eyebrow">OMNIPOCKET · YOUR FINANCIAL TOOLKIT</span><h1>What do you need to do?</h1><p class="muted">Send money, buy data, convert currencies or manage your finances.</p></div><div class="home-service-actions">
+<button type="button" data-service-action="send-money"><span class="material-symbols-outlined">send</span><strong>Send money</strong></button><button type="button" data-service-action="buy-data"><span class="material-symbols-outlined">wifi</span><strong>Buy data</strong></button><button type="button" data-service-action="airtime-recharge"><span class="material-symbols-outlined">phone-android</span><strong>Recharge airtime</strong></button><button type="button" data-page="Services"><span class="material-symbols-outlined">currency_exchange</span><strong>Convert FX</strong></button><button type="button" data-page="Services"><span class="material-symbols-outlined">grid_view</span><strong>All services</strong></button></div></section>
+        <section class="hero-card surface"><div class="eyebrow">GLOBAL NET WORTH</div><div class="hero-row"><div><h1 id="netWorth">₦0</h1><button type="button" class="text-button" id="baseCurrencyButton">NGN · Base currency</button></div><div class="pulse-node"><span></span></div></div><div class="hero-meta"><span id="accountCount">0 accounts</span><span>•</span><span id="syncState">Local</span></div></section>
+        <section class="money-overview surface" aria-labelledby="moneyOverviewTitle">
+          <div class="money-overview-head">
+            <div><span class="eyebrow">MONEY MANAGEMENT</span><h2 id="moneyOverviewTitle">Money overview</h2><p class="muted">Your real cash flow, planned commitments and budget position.</p></div>
+            <label class="money-period-control">Period<select id="moneyOverviewPeriod" aria-label="Money overview period"><option value="month">This month</option><option value="quarter">This quarter</option><option value="ytd">Year to date</option></select></label>
+          </div>
+          <div id="moneyOverviewMetrics" class="money-overview-metrics"></div>
+          <div class="money-overview-lower">
+            <section><div class="money-overview-section-head"><strong>Budget health</strong><button type="button" class="text-button" data-page="Budgets">Manage budgets</button></div><div id="moneyOverviewBudgets"></div></section>
+            <section><div class="money-overview-section-head"><strong>Recurring commitments</strong><button type="button" class="text-button" data-page="Recurring">Manage schedules</button></div><div id="moneyOverviewRecurring"></div></section>
+            <section><div class="money-overview-section-head"><strong>Account balances</strong><button type="button" class="text-button" data-page="Accounts">View accounts</button></div><div id="moneyOverviewAccounts"></div></section>
+          </div>
+          <p class="money-overview-note">Recorded totals exclude pending, failed, reversed, superseded and review-only movements. Recurring amounts are normalized estimates; scheduled items are not payments.</p>
+        </section>
+        <section class="dashboard-shell">
+          <div class="dashboard-toolbar">
+            <div>
+              <span class="eyebrow">PERSONAL WEALTH OS</span>
+              <h2>Command center</h2>
+              <div class="muted">Your money, goals and activity connected in one live workspace.</div>
+              <div id="dashboardContext" class="context-bar" hidden>
+                <span id="dashboardContextLabel">Viewing · Global</span>
+                <button type="button" id="clearDashboardContext" class="text-button">Clear</button>
+              </div>
+              <div id="dashboardContextTrail" class="context-trail" aria-label="Context navigation"></div>
+            </div>
+            <button type="button" class="secondary" id="dashboardCustomizeButton">
+              <span class="material-symbols-outlined">edit</span> Customize
+            </button>
+          </div>
+          <div id="dashboardGalaxy" class="dashboard-galaxy">
+            <article id="widgetNetWorth" class="surface dashboard-widget widget-networth">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">WEALTH CORE</span>
+                  <h2>Net worth</h2>
+                </div>
+                <span class="status-chip">LIVE</span>
+              </div>
+              <div class="galaxy-networth" id="galaxyNetWorth">Your global wealth</div>
+              <div class="muted">Aggregated across active accounts in your base currency.</div>
+            </article>
+            <article id="widgetTrend" class="surface dashboard-widget widget-trend">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">WEALTH MOMENTUM</span>
+                  <h2>Net worth trend</h2>
+                </div>
+              </div>
+              <div id="netWorthTrend" class="trend-chart"></div>
+            </article>
+            <article id="widgetGoals" class="surface dashboard-widget widget-goals">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">TARGETS</span>
+                  <h2>Goals</h2>
+                </div>
+                <button type="button" class="icon-button small" id="dashboardAddGoal">
+                  <span class="material-symbols-outlined">add</span>
+                </button>
+              </div>
+              <div id="goalContent" class="stack"></div>
+            </article>
+            <article id="widgetAccounts" class="surface dashboard-widget widget-accounts">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">ACCOUNT GALAXY</span>
+                  <h2>Linked accounts</h2>
+                  <div class="muted">Every active money node orbiting your global wealth.</div>
+                </div>
+                <button type="button" class="icon-button small" id="dashboardAddAccount">
+                  <span class="material-symbols-outlined">add</span>
+                </button>
+              </div>
+              <div id="accountList"></div>
+            </article>
+            <article id="widgetActivity" class="surface dashboard-widget widget-activity">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">FLOW</span>
+                  <h2>Recent activity</h2>
+                </div>
+                <span id="reviewCount" class="status-chip">0 review</span>
+              </div>
+              <div id="activityList" class="stack"></div>
+            </article>
+            <article id="widgetQuick" class="surface dashboard-widget widget-quick">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">UNDER 3 SECONDS</span>
+                  <h2>Quick actions</h2>
+                </div>
+              </div>
+              <div class="quick-actions">
+                <button type="button" data-dashboard-quick="income">
+                  <span class="material-symbols-outlined">add</span> Add money
+                </button>
+                <button type="button" data-dashboard-quick="expense">
+                  <span class="material-symbols-outlined">remove</span> Spend
+                </button>
+                <button type="button" data-dashboard-quick="transfer">
+                  <span class="material-symbols-outlined">swap_horiz</span> Transfer
+                </button>
+                <button type="button" data-dashboard-quick="adjustment">
+                  <span class="material-symbols-outlined">tune</span> Adjust
+                </button>
+                <button type="button" data-dashboard-quick="withdrawal">
+                  <span class="material-symbols-outlined">logout</span> Cash out
+                </button>
+                <button type="button" id="paymentButton">
+                  <span class="material-symbols-outlined">arrow_forward</span> Pay
+                </button>
+                <button type="button" id="smartParserButton">
+                  <span class="material-symbols-outlined">auto_awesome</span> Smart parse
+                </button>
+              </div>
+            </article>
+            <article id="widgetFx" class="surface dashboard-widget widget-fx">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">CURRENCY ENGINE</span>
+                  <h2>FX cache</h2>
+                </div>
+                <button type="button" class="secondary" id="refreshFxButton">
+                  <span class="material-symbols-outlined">refresh</span> Refresh
+                </button>
+              </div>
+              <div id="fxCacheStatus" class="detail-callout">Bundled rates</div>
+              <div class="muted" style="margin-top:10px">Rates stay available locally for offline conversions.</div>
+              <div id="fxContextContent" class="relationship-mini"></div>
+            </article>
+            <article id="widgetRelations" class="surface dashboard-widget widget-relations">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">RELATIONSHIP GRAPH</span>
+                  <h2 id="relationshipTitle">Financial network</h2>
+                </div>
+                <span id="relationshipScope" class="status-chip">GLOBAL</span>
+              </div>
+              <div id="relationshipContent" class="relationship-content"></div>
+            </article>
+            <article id="widgetInsights" class="surface dashboard-widget widget-insights">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">INTELLIGENCE</span>
+                  <h2>Financial signals</h2>
+                </div>
+                <span class="status-chip">LOCAL</span>
+              </div>
+              <div id="insightContent" class="stack"></div>
+            </article>
+            <article id="widgetSpending" class="surface dashboard-widget widget-spending">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">SPENDING MIX</span>
+                  <h2>Last 30 days</h2>
+                </div>
+                <span class="muted">Recorded expenses</span>
+              </div>
+              <div id="spendingContent" class="stack"></div>
+            </article>
+            <article id="widgetFinancialRunway" class="surface dashboard-widget widget-financial-runway">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">CASH RESILIENCE</span>
+                  <h2>Financial runway</h2>
+                </div>
+                <span class="muted">90-day spending pace</span>
+              </div>
+              <div id="financialRunwayContent" class="financial-runway-content"></div>
+              <p class="upcoming-payments-note">A historical estimate, not a guarantee. Essential categories are conservatively classified; credit and archived accounts are excluded from available funds.</p>
+            </article>
+            <article id="widgetCashFlowForecast" class="surface dashboard-widget widget-cash-flow-forecast">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">CASH-FLOW OUTLOOK</span>
+                  <h2>Month-end forecast</h2>
+                </div>
+                <span class="muted">Run-rate estimate</span>
+              </div>
+              <div id="cashFlowForecastContent" class="cash-flow-forecast-content"></div>
+              <p class="upcoming-payments-note">Based on effective activity so far this month. Future income and spending are estimates, not guaranteed outcomes.</p>
+            </article>
+            <article id="widgetUnusualSpending" class="surface dashboard-widget widget-unusual-spending">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">SPENDING ANOMALIES</span>
+                  <h2>Worth a closer look</h2>
+                </div>
+                <span class="muted">Compared with your history</span>
+              </div>
+              <div id="unusualSpendingContent" class="stack"></div>
+              <p class="upcoming-payments-note">Only effective expenses are assessed. Alerts are statistical signals, not fraud claims.</p>
+            </article>
+            <article id="widgetUpcomingPayments" class="surface dashboard-widget widget-upcoming-payments">
+              <div class="widget-head">
+                <div>
+                  <span class="eyebrow">RECURRING PATTERNS</span>
+                  <h2>Upcoming payments</h2>
+                </div>
+                <span class="muted">Estimates · Local</span>
+              </div>
+              <div id="upcomingPaymentsContent" class="stack"></div>
+              <p class="upcoming-payments-note">Predictions from past transactions, not confirmed bills or scheduled payments.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+      <div id="pageServices" class="page-view" hidden><section class="page-card services-workspace">
+<div class="page-heading"><div><span class="eyebrow">OMNIPOCKET · EVERYDAY FINANCE</span><h1>Financial services</h1><p class="page-intro">Do what you came here to do. No expense tracking or account setup required.</p></div></div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">MOVE MONEY</span><h2>Payments & transfers</h2></div></div><div class="service-action-grid">
+<button type="button" class="service-action service-action-primary" data-service-action="send-money"><span class="material-symbols-outlined">send</span><strong>Send money</strong><small>Send directly with your GTBank USSD code</small></button>
+<button type="button" class="service-action" data-service-action="ussd-transfer"><span class="material-symbols-outlined">dialpad</span><strong>Transfer with USSD</strong><small>Generate a GTBank transfer code and open your phone dialer</small></button>
+<button type="button" class="service-action" data-service-action="buy-data"><span class="material-symbols-outlined">wifi</span><strong>Buy data</strong><small>Open the GTBank data purchase menu</small></button>
+<button type="button" class="service-action" data-service-action="check-balance"><span class="material-symbols-outlined">account_balance</span><strong>Check bank balance</strong><small>Open the GTBank balance menu</small></button>
+<button type="button" class="service-action" data-service-action="kuda-topup"><span class="material-symbols-outlined">wallet</span><strong>Top up Kuda</strong><small>Prepare a GTBank-to-Kuda USSD code</small></button>
+<button type="button" class="service-action" data-service-action="custom-ussd"><span class="material-symbols-outlined">dialpad</span><strong>Other USSD code</strong><small>Open a code supplied by your bank or network</small></button>
+</div><p class="page-footnote">USSD actions open your device dialer. Your bank or mobile operator handles the transaction, and OmniPocket cannot confirm completion from the dialer. Available codes depend on your bank, account and network.</p></div>
+
+<div class="services-section service-checkout-section" id="serviceCheckoutSection">
+  <div class="section-heading"><div><span class="eyebrow">DIRECT PURCHASE · SECURE CHECKOUT</span><h2>Buy airtime or data in OmniPocket</h2><p class="muted">Choose a network, recipient and product. Review the exact amount, then pay securely before we submit the top-up.</p></div></div>
+  <form id="serviceCheckoutForm" class="service-checkout-form">
+    <label>What do you want to buy?<select id="servicePurchaseKind" name="kind"><option value="data">Mobile data</option><option value="airtime">Airtime</option></select></label>
+    <label>Mobile network<select id="servicePurchaseNetwork" name="network"><option value="mtn">MTN</option><option value="airtel">Airtel</option><option value="glo">Glo</option><option value="9mobile">9mobile / T2</option></select></label>
+    <label>Recipient phone number<input id="servicePurchasePhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="08012345678" pattern="0[789][01][0-9]{8}" maxlength="11" required></label>
+    <label>Email for payment receipt<input id="servicePurchaseEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <label id="servicePurchaseAmountWrap" hidden>Airtime amount (NGN)<input id="servicePurchaseAmount" name="amount" type="number" min="50" max="100000" step="1" inputmode="numeric" placeholder="500"></label>
+    <label id="servicePurchaseBundleWrap">Choose data bundle<select id="servicePurchaseBundle" name="variationCode" required disabled><option value="">Load bundles first</option></select></label>
+    <div class="service-checkout-quote" id="servicePurchaseQuote" aria-live="polite">Select a network to load the current provider catalogue.</div>
+    <div class="service-checkout-status" id="servicePurchaseStatus" role="status" aria-live="polite">Secure checkout is available when OmniPocket's payment and VTpass provider credentials are configured.</div>
+    <div class="service-checkout-actions"><button type="button" class="secondary" id="serviceCheckStatus" hidden>Check top-up status</button><button type="button" class="secondary" id="serviceLoadBundles">Load current bundles</button><button type="submit" class="primary" id="servicePurchaseSubmit" disabled>Continue to secure payment</button></div>
+    <p class="page-footnote">The payment is verified server-side before the airtime/data request is sent to the network provider. A pending or uncertain provider response is reconciled using the same reference; OmniPocket will not blindly resend a top-up.</p>
+  </form>
+</div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">MOBILE & NETWORK</span><h2>Airtime, data & SIM services</h2><p class="muted">Open your network's own menu. Select the SIM on your phone if prompted.</p></div></div><div class="service-action-grid">
+<button type="button" class="service-action service-action-primary" data-service-action="buy-data-ussd"><span class="material-symbols-outlined">wifi</span><strong>Use network data menu</strong><small>Open the NCC harmonised data-plan menu · *312#</small></button>
+<button type="button" class="service-action" data-service-action="airtime-recharge-ussd"><span class="material-symbols-outlined">phone-android</span><strong>Use network recharge menu</strong><small>Open the network credit-recharge menu · *311#</small></button>
+<button type="button" class="service-action" data-service-action="check-airtime-balance"><span class="material-symbols-outlined">account_balance_wallet</span><strong>Airtime balance</strong><small>Check your mobile credit · *310#</small></button>
+<button type="button" class="service-action" data-service-action="check-data-balance"><span class="material-symbols-outlined">data_usage</span><strong>Data balance</strong><small>Check remaining data · *323#</small></button>
+<button type="button" class="service-action" data-service-action="share-mobile"><span class="material-symbols-outlined">share</span><strong>Share airtime / data</strong><small>Open the network sharing menu · *321#</small></button>
+<button type="button" class="service-action" data-service-action="gtbank-buy-data"><span class="material-symbols-outlined">account_balance</span><strong>Buy data with GTBank</strong><small>Pay through the GTBank banking menu · *737*4#</small></button>
+</div><p class="page-footnote">The Nigerian Communications Commission publishes harmonised starting codes. The mobile operator controls the menu, available bundles, pricing and final confirmation. These shortcuts do not claim a purchase succeeded.</p></div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">CURRENCY TOOLS</span><h2>Convert currencies</h2><p class="muted">Use the latest cached rate or refresh when online. Indicative conversion only; your provider may use a different rate or fee.</p></div><button type="button" class="secondary" id="servicesRefreshFx"><span class="material-symbols-outlined">refresh</span> Refresh rates</button></div>
+<div class="fx-converter"><label>Amount<input id="servicesFxAmount" type="number" min="0" step="any" value="100" inputmode="decimal"></label><label>From<select id="servicesFxFrom"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label><button type="button" class="fx-swap" id="servicesFxSwap" aria-label="Swap currencies"><span class="material-symbols-outlined">swap_horiz</span></button><label>To<select id="servicesFxTo"><option>USD</option><option>NGN</option><option>GBP</option><option>EUR</option></select></label><div class="fx-result" aria-live="polite"><span class="eyebrow">ESTIMATED CONVERSION</span><strong id="servicesFxResult">—</strong><small id="servicesFxRate">Using cached rates</small></div></div></div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">OPTIONAL MONEY MANAGEMENT</span><h2>Manage your money</h2><p class="muted">Only use these tools if you want to track, organise or understand your finances.</p></div></div><div class="service-link-grid">
+<button type="button" data-page="Accounts"><span class="material-symbols-outlined">account_balance_wallet</span><span><strong>Accounts & balances</strong><small>Connect banks or manage wallets</small></span></button>
+<button type="button" data-page="Activity"><span class="material-symbols-outlined">receipt_long</span><span><strong>Transactions</strong><small>Optional personal ledger</small></span></button>
+<button type="button" data-page="Insights"><span class="material-symbols-outlined">monitoring</span><span><strong>Financial insights</strong><small>Reports and trends</small></span></button>
+<button type="button" data-page="Budgets"><span class="material-symbols-outlined">savings</span><span><strong>Budgets & planning</strong><small>Set limits and plan ahead</small></span></button>
+</div></div></section></div>
+      <div id="pageAccounts" class="page-view" hidden>
+        <section class="surface page-card accounts-control-center">
+          <div class="widget-head">
+            <div>
+              <span class="eyebrow">MONEY CONTROL CENTER</span>
+              <h1>Accounts</h1>
+              <div class="muted">Monitor every money node, bank connection and sync state from one place.</div>
+            </div>
+            <button type="button" class="primary" id="addAccountPageButton">
+              <span class="material-symbols-outlined">add</span>
+            </button>
+          </div>
+          <div id="accountsOverview" class="accounts-overview"></div>
+          <div class="accounts-toolbar">
+            <div>
+              <span class="eyebrow">CONNECTED SOURCES</span>
+              <strong>Bank connections</strong>
+            </div>
+            <div class="accounts-toolbar-actions">
+              <button type="button" class="secondary" id="syncAllBanksButton">
+                <span class="material-symbols-outlined">sync</span> Sync all
+              </button>
+              <button type="button" class="secondary" id="connectBankPageButton">
+                <span class="material-symbols-outlined">connect_autonames</span> Connect bank
+              </button>
+            </div>
+          </div>
+          <div id="bankConnectionsList" class="bank-connections-list"></div>
+          <div class="demo-bank-lab surface">
+            <div>
+              <span class="eyebrow">DEMO PROVIDER LAB</span>
+              <strong>Simulate real bank behaviour</strong>
+              <div class="muted">Use these controls to exercise pending, posted, duplicate and failure paths without touching real money.</div>
+            </div>
+            <div class="quick-actions">
+              <button type="button" data-demo-scenario="normal">
+                <span class="material-symbols-outlined">check</span> Normal sync
+              </button>
+              <button type="button" data-demo-scenario="new_credit">
+                <span class="material-symbols-outlined">arrow_upward</span> New credit
+              </button>
+              <button type="button" data-demo-scenario="pending">
+                <span class="material-symbols-outlined">hourglass_top</span> Pending
+              </button>
+              <button type="button" data-demo-scenario="pending_posted">
+                <span class="material-symbols-outlined">publish</span> Posted
+              </button>
+              <button type="button" data-demo-scenario="duplicate_event">
+                <span class="material-symbols-outlined">repeat</span> Duplicate
+              </button>
+              <button type="button" data-demo-scenario="failed">
+                <span class="material-symbols-outlined">error</span> Failed
+              </button>
+            </div>
+          </div>
+          <div class="accounts-toolbar accounts-toolbar-spaced">
+            <div>
+              <span class="eyebrow">MONEY NODES</span>
+              <strong>All accounts</strong>
+            </div>
+          </div>
+          <div id="accountsFullList" class="stack"></div>
+          <div class="accounts-toolbar accounts-toolbar-spaced">
+            <div>
+              <span class="eyebrow">ARCHIVE</span>
+              <strong>Archived accounts</strong>
+              <div class="muted">Hidden from net worth and automatic sync until restored.</div>
+            </div>
+          </div>
+          <div id="accountsArchivedList" class="stack"></div>
+        </section>
+      </div>
+      <div id="pageGoals" class="page-view" hidden>
+        <section class="surface page-card">
+          <div class="widget-head">
+            <span class="eyebrow">TARGETS</span>
+            <h1>Goals</h1>
+            <div class="muted">Choose which accounts contribute to each target.</div>
+          </div>
+          <button type="button" class="primary" id="addGoalPageButton">
+            <span class="material-symbols-outlined">add</span>
+          </button>
+          <div id="goalsFullList" class="stack"></div>
+        </section>
+      </div>
+      <div id="pagePayments" class="page-view" hidden>
+        <section class="surface page-card payment-center">
+          <div class="widget-head">
+            <span class="eyebrow">MONEY MOVEMENT</span>
+            <h1>Payments</h1>
+            <div class="muted">Track payment intents from creation through bank confirmation and reconciliation.</div>
+          </div>
+          <button type="button" class="primary" id="newPaymentPageButton">
+            <span class="material-symbols-outlined">add</span>
+          </button>
+          <div id="paymentCenterOverview" class="accounts-overview"></div>
+          <div class="payment-center-toolbar">
+            <div class="payment-status-filters" id="paymentStatusFilters">
+              <button type="button" class="is-active" data-payment-filter="all">
+                <span class="material-symbols-outlined">view_list</span> All
+              </button>
+              <button type="button" data-payment-filter="awaiting_user">
+                <span class="material-symbols-outlined">hourglass_top</span> Awaiting
+              </button>
+              <button type="button" data-payment-filter="pending">
+                <span class="material-symbols-outlined">sync</span> Pending
+              </button>
+              <button type="button" data-payment-filter="completed">
+                <span class="material-symbols-outlined">check_circle</span> Completed
+              </button>
+              <button type="button" data-payment-filter="needs_reconciliation">
+                <span class="material-symbols-outlined">description</span> Needs review
+              </button>
+              <button type="button" data-payment-filter="failed">
+                <span class="material-symbols-outlined">error</span> Failed
+              </button>
+            </div>
+            <button type="button" class="secondary" id="refreshPaymentsButton">
+              <span class="material-symbols-outlined">refresh</span> Refresh
+            </button>
+          </div>
+          <div id="paymentCenterTimeline" class="payment-center-list"></div>
+        </section>
+      </div>
+      <div id="pageActivity" class="page-view" hidden>
+          <section class="surface page-card">
+            <div class="activity-page-head">
+              <div class="widget-head"><span class="eyebrow">MONEY FLOW</span><h1>Activity</h1><div class="muted">Every recorded movement, statement import and item waiting for review.</div></div>
+              <div class="activity-actions"><button type="button" class="primary" id="activityAddExpense"><span class="material-symbols-outlined">add</span> Add expense</button><button type="button" class="secondary" id="activityAddIncome"><span class="material-symbols-outlined">south_west</span> Add income</button><button type="button" class="secondary" id="activityAddTransfer"><span class="material-symbols-outlined">swap_horiz</span> Transfer</button></div>
+            </div>
+            <div id="activitySummary" class="activity-summary"></div>
+          <div class="activity-filter">
+            <input id="activitySearch" type="search" placeholder="Search merchant, reference, note, amount…" aria-label="Search transactions by merchant, reference, category, note, amount, date or account" autocomplete="off" spellcheck="false">
+            <div class="activity-filter-grid">
+              <select id="activityTypeFilter" aria-label="Filter by transaction type">
+                <option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option><option value="withdrawal">Withdrawal</option><option value="adjustment">Adjustment</option>
+              </select>
+              <select id="activityStatusFilter" aria-label="Filter by transaction status">
+                <option value="all">All statuses</option><option value="needs_review">Needs review</option><option value="recorded">Recorded</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="reversed">Reversed</option>
+              </select>
+              <select id="activityCategoryFilter" aria-label="Filter by category"><option value="all">All categories</option></select>
+              <label class="activity-date-filter">From <input id="activityFromDate" type="date" aria-label="Activity from date"></label>
+              <label class="activity-date-filter">To <input id="activityToDate" type="date" aria-label="Activity to date"></label>
+            </div>
+            <div class="activity-filter-actions"><button type="button" class="text-button" id="activityClearFilters">Clear filters</button><button type="button" class="secondary" id="activityExportCsv"><span class="material-symbols-outlined">download</span> Export CSV</button></div>
+          </div>
+          <div id="activityReviewQueue" class="review-queue" hidden></div>
+          <div id="activityFullList" class="stack"></div>
+        </section>
+      </div>
+      <div id="pageCalendar" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">YOUR MONEY, BY DATE</span><h1>Calendar</h1><p class="page-intro">Recorded activity and estimated recurring patterns, kept clearly separate.</p></div></div>
+          <div class="calendar-toolbar"><button type="button" class="secondary" id="calendarPrev" aria-label="Previous month"><span class="material-symbols-outlined">chevron_left</span></button><strong id="calendarMonthLabel"></strong><button type="button" class="secondary" id="calendarNext" aria-label="Next month"><span class="material-symbols-outlined">chevron_right</span></button><button type="button" class="text-button" id="calendarToday">Today</button></div>
+          <div class="calendar-legend"><span><i class="legend-dot actual"></i> Recorded</span><span><i class="legend-dot scheduled"></i> Scheduled</span><span><i class="legend-dot estimate"></i> Estimated pattern</span></div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+          <div class="calendar-agenda"><div class="section-heading"><h2>Selected day</h2><span id="calendarSelectedLabel" class="muted"></span></div><div id="calendarAgenda" class="stack"></div></div>
+          <p class="page-footnote">Scheduled items are plans you created; estimated patterns are inferred from history. Neither moves money automatically.</p>
+        </section>
+      </div>
+      <div id="pageInsights" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">UNDERSTAND YOUR MONEY</span><h1>Insights</h1><p class="page-intro">A clear read on cash flow, spending and wealth trends.</p></div></div>
+          <div class="insights-kpis" id="insightsKpis"></div>
+          <section class="reports-workspace" aria-labelledby="reportsTitle">
+            <div class="reports-heading"><div><span class="eyebrow">LEDGER-BASED REPORTING</span><h2 id="reportsTitle">Financial reports</h2><p class="muted">Compare recorded cash flow, track category movement and export the figures behind every chart.</p></div><div class="reports-actions"><label>Period<select id="reportPeriod"><option value="12">Last 12 months</option><option value="6">Last 6 months</option><option value="24">Last 24 months</option><option value="ytd">Year to date</option></select></label><button type="button" class="secondary" id="reportExportCsv"><span class="material-symbols-outlined">download</span> Export report</button></div></div>
+            <div id="reportKpis" class="reports-kpis"></div>
+            <div class="reports-grid">
+              <article class="report-panel report-wide"><div class="section-heading"><div><span class="eyebrow">MONTHLY PERFORMANCE</span><h3>Income vs expenses</h3></div><span class="muted">Recorded transactions only</span></div><div id="reportMonthlyChart" class="report-monthly-chart"></div><div class="report-legend"><span><i class="income-key"></i> Income</span><span><i class="expense-key"></i> Expenses</span></div><div id="reportMonthlyTable" class="report-table-wrap"></div></article>
+              <article class="report-panel"><div class="section-heading"><div><span class="eyebrow">SPENDING MIX</span><h3>Category breakdown</h3></div></div><div id="reportCategoryBreakdown"></div></article>
+              <article class="report-panel"><div class="section-heading"><div><span class="eyebrow">PERIOD COMPARISON</span><h3>Month-on-month</h3></div></div><div id="reportComparison"></div></article>
+            </div>
+            <p class="page-footnote">Reports convert recorded amounts to your base currency using available FX data. Pending, failed, reversed, superseded and review-only transactions are excluded. Transfers are not income or spending.</p>
+          </section>
+          <div class="insights-layout">
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">SPENDING BREAKDOWN</span><h2>Where it went</h2></div><span class="muted">Last 30 days</span></div><div id="insightsSpending" class="stack"></div></article>
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">WEALTH HISTORY</span><h2>Net worth trend</h2></div><span class="muted">Up to 90 days</span></div><div id="insightsTrend" class="insights-trend"></div></article>
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">CASH FLOW</span><h2>Month-end outlook</h2></div></div><div id="insightsForecast"></div></article>
+            <article class="insight-panel"><div class="section-heading"><div><span class="eyebrow">FINANCIAL SIGNALS</span><h2>Needs your attention</h2></div></div><div id="insightsSignals" class="stack"></div></article>
+          </div>
+        </section>
+      </div>
+
+      <div id="pageAI" class="page-view" hidden>
+        <section class="surface page-card omni-ai-page">
+          <div class="omni-ai-hero">
+            <div><span class="eyebrow">OMNIPOCKET INTELLIGENCE</span><h1>Omni AI</h1><p class="muted">Your financial co-pilot. Start with transaction recording; suggestions and approved actions come next.</p></div>
+            <span class="omni-ai-orbit" aria-hidden="true">✳</span>
+          </div>
+          <div class="omni-ai-grid">
+            <section class="omni-ai-panel">
+              <div class="widget-head"><div><span class="eyebrow">01 · CONNECT YOUR MODEL</span><h2>Bring your own key</h2></div><span class="status-chip" id="omniAiConnectionStatus">Not connected</span></div>
+              <p class="muted">This first release supports OpenAI-compatible chat-completions endpoints. Your API key stays in memory for this browser session and is never saved to OmniPocket storage.</p>
+              <form id="omniAiSettingsForm" class="form-grid">
+                <label>Provider endpoint<input id="omniAiEndpoint" type="url" value="https://api.openai.com/v1" autocomplete="url" required></label>
+                <label>Model<input id="omniAiModel" value="gpt-4o-mini" maxlength="100" required placeholder="Your provider's model ID"></label>
+                <label>API key · session only<input id="omniAiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your provider key" required></label>
+                <div class="dialog-actions"><button type="submit" class="primary">Connect for this session</button><button type="button" class="secondary" id="omniAiDisconnect">Disconnect</button></div>
+              </form>
+              <p class="page-footnote">Only send data you are comfortable sharing with your chosen AI provider. The provider's own API usage and privacy terms apply. Avoid using this on a shared or untrusted device.</p>
+            </section>
+            <section class="omni-ai-panel">
+              <div class="widget-head"><div><span class="eyebrow">02 · RECORD WITH AI</span><h2>Tell Omni what happened</h2></div><span class="status-chip">Review before saving</span></div>
+              <label class="omni-ai-prompt-label" for="omniAiPrompt">Describe an income or expense</label>
+              <textarea id="omniAiPrompt" rows="4" maxlength="1200" placeholder="I spent ₦8,500 on lunch today, paid from my GTBank account."></textarea>
+              <div class="omni-ai-examples"><button type="button" data-ai-example="I spent ₦8,500 on lunch today.">Expense example</button><button type="button" data-ai-example="I received ₦250,000 salary yesterday.">Income example</button></div>
+              <div class="dialog-actions"><button type="button" class="primary" id="omniAiParse" disabled>✳ Create transaction draft</button></div>
+              <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
+              <div id="omniAiDraft" class="omni-ai-draft" hidden></div>
+            </section>
+          </div>
+          <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">BUILT TO GROW</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available now · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Next · insights grounded in your ledger</small></div><div><strong>Approved actions</strong><small>Later · permissions, limits and audit trail</small></div><div><strong>Scheduled automations</strong><small>Later · explicit consent and a kill switch</small></div></div></section>
+        </section>
+      </div>
+      <div id="pageMore" class="page-view" hidden>
+          <section class="surface page-card">
+            <div>
+              <span class="eyebrow">SYSTEM</span>
+              <h1>More</h1>
+              <div class="muted">OmniPocket preferences and data tools.</div>
+            </div>
+            <div class="more-destinations">
+              <button type="button" data-page="AI"><span class="material-symbols-outlined">auto_awesome</span><span><strong>Omni AI</strong><small>Your BYOK financial co-pilot</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Services"><span class="material-symbols-outlined">grid_view</span><span><strong>Financial services</strong><small>Payments, USSD, data and currency conversion</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Accounts"><span class="material-symbols-outlined">account_balance_wallet</span><span><strong>Accounts</strong><small>Balances, bank connections and reconciliation</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Goals"><span class="material-symbols-outlined">flag</span><span><strong>Goals</strong><small>Targets and progress tracking</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Payments"><span class="material-symbols-outlined">payments</span><span><strong>Payments</strong><small>Payment intents and confirmation status</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+            </div>
+            <div class="more-destinations">
+              <button type="button" data-page="Budgets"><span class="material-symbols-outlined">account_balance</span><span><strong>Budgets</strong><small>Category limits and actual spending</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+              <button type="button" data-page="Recurring"><span class="material-symbols-outlined">event_repeat</span><span><strong>Recurring payments</strong><small>Scheduled income, rent, bills and subscriptions</small></span><span class="material-symbols-outlined">chevron_right</span></button>
+            </div>
+            <div class="settings-list" style="margin-top:18px">
+              <button type="button" id="themeButton">
+                <span class="material-symbols-outlined">dark_mode</span> Appearance · System
+              </button>
+              <button type="button" id="modeButton">
+                <span class="material-symbols-outlined">contrast</span> Mode · Hybrid
+              </button>
+              <button type="button" id="privacySettingsButton">
+                <span class="material-symbols-outlined">visibility</span> Privacy · Visible
+              </button>
+              <button type="button" id="exportButton">
+                <span class="material-symbols-outlined">download</span> Export data
+              </button>
+              <button type="button" id="importButton">
+                <span class="material-symbols-outlined">uploaded_to</span> Import data
+              </button>
+              <button type="button" id="statementImportButton">
+                <span class="material-symbols-outlined">insert_drive_file</span> Import bank statement
+              </button>
+              <input id="importFile" type="file" accept="application/json" hidden>
+              <button type="button" id="clearReviewButton">
+                <span class="material-symbols-outlined">delete</span> Review queue
+              </button>
+            </div>
+          </section>
+
+      <div id="pageRecurring" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">PLAN AHEAD</span><h1>Recurring payments</h1><p class="page-intro">Your actual schedules, separate from patterns inferred from transaction history.</p></div><button type="button" class="primary" id="addRecurringButton"><span class="material-symbols-outlined">add</span> Add schedule</button></div>
+          <div class="management-summary" id="recurringSummary"></div>
+          <div class="management-list" id="recurringList"></div>
+          <p class="page-footnote">Schedules are reminders and forecasts only. OmniPocket does not automatically move money or pay bills.</p>
+        </section>
+      </div>
+      <div id="pageBudgets" class="page-view" hidden>
+        <section class="page-card">
+          <div class="page-heading"><div><span class="eyebrow">SPENDING LIMITS</span><h1>Budgets</h1><p class="page-intro">Set a limit by category and track recorded spending against it.</p></div><button type="button" class="primary" id="addBudgetButton"><span class="material-symbols-outlined">add</span> Create budget</button></div>
+          <div class="management-summary" id="budgetSummary"></div>
+          <div class="management-list" id="budgetList"></div>
+        </section>
+      </div>
+        </div>
+      </main>
+      <button type="button" class="fab" id="fab" aria-label="Quick money action">
+        <span class="material-symbols-outlined">add</span>
+      </button>
+      <nav class="bottom-nav" aria-label="Primary navigation">
+        <button type="button" class="nav-item active" data-page="Home"><span class="material-symbols-outlined">space_dashboard</span><span>Home</span></button>
+        <button type="button" class="nav-item" data-page="Services"><span class="material-symbols-outlined">grid_view</span><span>Services</span></button>
+        <button type="button" class="nav-item" data-page="Activity"><span class="material-symbols-outlined">receipt_long</span><span>Activity</span></button>
+        <button type="button" class="nav-item" data-page="Insights"><span class="material-symbols-outlined">monitoring</span><span>Insights</span></button>
+        <button type="button" class="nav-item" data-page="More"><span class="material-symbols-outlined">menu</span><span>More</span></button>
+      </nav>
+    </div>
+      <dialog id="paymentDialog" class="app-dialog">
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">MONEY MOVEMENT</span>
+            <h2>Send money</h2>
+            <div class="muted">Create a payment intent. Demo transfers are simulated; live providers remain pending until confirmed.</div>
+          </div>
+          <button type="button" class="icon-button" onclick="this.closest('dialog').close()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form id="paymentForm" class="form-grid" onsubmit="event.preventDefault()">
+          <label>
+            From
+            <select id="paymentSourceAccount" required></select>
+          </label>
+          <label>
+            Payment route
+            <select id="paymentProvider">
+              <option value="demo">Demo bank transfer</option>
+              <option value="external_handoff">Use my bank app</option>
+              <option value="mono_disburse">Mono payout</option>
+            </select>
+          </label>
+          <label>
+            Amount
+            <input id="paymentAmount" type="number" min="0.01" step="0.01" required>
+          </label>
+          <label>
+            Recipient name
+            <input id="paymentRecipientName" required placeholder="Victor">
+          </label>
+          <label>
+            Recipient bank
+            <input id="paymentRecipientBank" placeholder="Access Bank">
+          </label>
+          <label>
+            Bank code
+            <input id="paymentRecipientBankCode" inputmode="numeric" placeholder="044">
+          </label>
+          <label>
+            Account number
+            <input id="paymentRecipientAccount" inputmode="numeric" minlength="8" maxlength="12" required placeholder="0123456789">
+          </label>
+          <label>
+            Narration
+            <input id="paymentNarration" maxlength="120" placeholder="What was this?">
+          </label>
+          <label>
+            USSD code <span class="muted">(optional)</span>
+            <input id="paymentUssd" inputmode="tel" placeholder="e.g. *737*…#">
+          </label>
+          <div class="dialog-actions">
+            <button type="button" id="paymentSubmit" class="primary">
+              <span class="material-symbols-outlined">send</span> Send
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="accountDialog" class="app-dialog">
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">MONEY NODE</span>
+            <h2>New account</h2>
+          </div>
+          <button type="button" class="icon-button" onclick="this.closest('dialog').close()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form id="accountForm" class="form-grid">
+          <label>
+            Name
+            <input id="accountName" required placeholder="GTBank Savings">
+          </label>
+          <label>
+            Institution
+            <span class="muted">(optional)</span>
+            <input id="accountInstitution" placeholder="GTBank">
+          </label>
+          <label>
+            Type
+            <select id="accountType">
+              <option value="bank">Bank</option>
+              <option value="cash">Cash</option>
+              <option value="wallet">Digital wallet</option>
+              <option value="locked">Fixed / locked savings</option>
+            </select>
+          </label>
+          <label>
+            Currency
+            <select id="accountCurrency">
+              <option>NGN</option>
+              <option>USD</option>
+              <option>GBP</option>
+              <option>EUR</option>
+            </select>
+          </label>
+          <label>
+            Current balance
+            <input id="accountBalance" type="number" step="0.01" required value="0">
+          </label>
+          <div class="account-connect-panel">
+            <div>
+              <span class="eyebrow">LIVE CONNECTION</span>
+              <strong>Connect this account to your bank</strong>
+              <div class="muted">Use Mono to securely link the bank and import its balance and transactions.</div>
+            </div>
+            <div class="account-connect-actions">
+              <button id="connectBankButton" type="button">
+                <span class="material-symbols-outlined">connect_autonames</span> Connect bank
+              </button>
+              <button id="demoBankButton" type="button">
+                <span class="material-symbols-outlined">science</span> Use demo bank
+              </button>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" class="primary">
+              <span class="material-symbols-outlined">check</span> Create account
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="editAccountDialog" class="app-dialog">
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">ACCOUNT</span>
+            <h2>Edit account</h2>
+          </div>
+          <button type="button" class="icon-button" onclick="this.closest('dialog').close()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form id="editAccountForm" class="form-grid">
+          <label>
+            Name
+            <input id="editAccountName" required>
+          </label>
+          <label>
+            Institution
+            <input id="editAccountInstitution">
+          </label>
+          <label>
+            Type
+            <select id="editAccountType">
+              <option value="bank">Bank</option>
+              <option value="cash">Cash</option>
+              <option value="wallet">Digital wallet</option>
+              <option value="locked">Fixed / locked savings</option>
+            </select>
+          </label>
+          <label>
+            Currency
+            <select id="editAccountCurrency">
+              <option>NGN</option>
+              <option>USD</option>
+              <option>GBP</option>
+              <option>EUR</option>
+            </select>
+          </label>
+          <div class="dialog-actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" class="primary">
+              <span class="material-symbols-outlined">check</span> Save changes
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="goalDialog" class="app-dialog">
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">TARGET</span>
+            <h2>Goal</h2>
+            <div class="muted">Choose the accounts that contribute to this target.</div>
+          </div>
+          <button type="button" class="icon-button" onclick="this.closest('dialog').close()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form id="goalForm" class="form-grid">
+          <label>
+            Name
+            <input id="goalName" required placeholder="Emergency fund">
+          </label>
+          <label>
+            Target
+            <input id="goalTarget" type="number" min="0.01" step="0.01" required placeholder="100000">
+          </label>
+          <label>
+            Currency
+            <select id="goalCurrency">
+              <option>NGN</option>
+              <option>USD</option>
+              <option>GBP</option>
+              <option>EUR</option>
+            </select>
+          </label>
+          <label>
+            Deadline
+            <input id="goalDeadline" type="date">
+          </label>
+          <div>
+            <div class="field-label">Contributing accounts</div>
+            <div id="goalAccounts" class="check-list"></div>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" class="primary">
+              <span class="material-symbols-outlined">check</span> Save goal
+            </button>
+          </div>
+        </form>
+      </dialog>
+<dialog id="accountDetailDialog" class="app-dialog">
+  <div class="dialog-head"><div><span class="eyebrow">ACCOUNT</span><h2 id="accountDetailTitle">Account</h2><div id="accountDetailMeta" class="muted"></div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+  <div class="detail-balance"><strong id="accountDetailBalance">₦0</strong><span id="accountDetailConverted" class="muted">≈ ₦0</span></div>
+  <div id="accountDetailStats" class="detail-stats"></div>
+  <div class="account-sync-status"><span class="eyebrow">CONNECTION</span><strong id="accountDetailSyncMeta">Managed locally on this device.</strong></div><div id="accountDetailSyncHistory" class="account-detail-sync-history" hidden></div>
+  <div class="detail-section audit-trail-section"><div class="eyebrow">CHANGE HISTORY</div><div id="transactionAuditTrail" class="transaction-audit-trail"></div><div class="muted">A local record of edits and review decisions on this device.</div></div>
+<div class="detail-section"><div class="eyebrow">GOALS</div><div id="accountDetailGoals" class="stack"></div></div>
+  <div class="detail-section"><div class="eyebrow">RECENT ACTIVITY</div><div id="accountDetailActivity" class="stack"></div></div>
+  <div class="dialog-actions"><button type="button" id="accountDetailRefresh">Refresh local balance</button><button type="button" id="accountDetailReconcile">Reconcile</button><button type="button" id="accountDetailSync">Sync now</button><button type="button" id="accountDetailDisconnect">Disconnect bank</button><button type="button" id="accountDetailEdit">Edit</button><button type="button" id="accountDetailArchive">Archive</button><button type="button" class="primary" onclick="this.closest('dialog').close()">Done</button></div>
+</dialog>
+      <dialog id="goalDetailDialog" class="app-dialog">
+  <div class="dialog-head"><div><span class="eyebrow">TARGET INTELLIGENCE</span><h2 id="goalDetailTitle">Goal</h2></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+  <div class="goal-health-row"><span id="goalDetailHealth" class="goal-health-badge">Active</span><span id="goalDetailHealthNote" class="muted"></span></div>
+  <div class="detail-balance"><strong id="goalDetailProgress">₦0 of ₦0</strong><span id="goalDetailMeta" class="muted"></span></div>
+  <div class="progress-track"><div id="goalDetailBar" class="progress-fill"></div></div>
+  <div class="goal-intelligence-grid">
+    <div class="goal-intel-card"><span class="eyebrow">REMAINING</span><strong id="goalDetailRemaining">₦0</strong></div>
+    <div class="goal-intel-card"><span class="eyebrow">REQUIRED PACE</span><strong id="goalDetailRequired">—</strong></div>
+    <div class="goal-intel-card"><span class="eyebrow">PROJECTED</span><strong id="goalDetailProjected">—</strong></div>
+  </div>
+  <div id="goalDetailProjectionNote" class="goal-intel-note"></div>
+  <div class="detail-section">
+    <div class="goal-section-head"><div><div class="eyebrow">TRAJECTORY</div><div class="muted">Last 30 days of net contribution versus the pace required by the deadline.</div></div></div>
+    <div id="goalDetailTrajectory"></div>
+    <div id="goalDetailTrajectoryMeta" class="goal-intel-note"></div>
+  </div>
+  <div class="detail-section"><div class="eyebrow">PACE</div><div id="goalDetailPace" class="detail-callout"></div></div>
+  <div class="detail-section"><div class="eyebrow">CONTRIBUTING ACCOUNTS</div><div id="goalDetailAccounts" class="stack"></div></div>
+  <div class="detail-section">
+    <div class="goal-section-head"><div><div class="eyebrow">LINKED ACTIVITY</div><div class="muted">Transactions you explicitly associated with this goal.</div></div></div>
+    <div id="goalDetailLinkedActivity" class="stack"></div>
+  </div>
+  <div class="detail-section">
+    <div class="goal-section-head"><div><div class="eyebrow">CONNECTED ACTIVITY</div><div class="muted">Activity inferred because it touches an included account.</div></div></div>
+    <div id="goalDetailConnectedActivity" class="stack"></div>
+    <div id="goalDetailActivitySummary" class="goal-intel-note"></div>
+  </div>
+  <div class="goal-detail-footnote">Goal progress is based on the balances of included accounts. Linked transactions describe intent and are not added again.</div>
+  <div class="dialog-actions"><button type="button" id="goalDetailEdit">Edit goal</button><button type="button" class="primary" onclick="this.closest('dialog').close()">Done</button></div>
+</dialog>
+      <dialog id="reconcileDialog" class="app-dialog">
+<div class="dialog-head"><div><span class="eyebrow">RECONCILIATION</span><h2>Compare statement balance</h2><div id="reconcileMeta" class="muted"></div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+<form id="reconcileForm" class="form-grid"><label>Statement date<input id="reconcileStatementDate" type="date" required></label><label>Actual balance<input id="reconcileAmount" type="number" step="0.01" required></label><div class="muted">Compare the statement with your ledger as of that date. This will not create an adjustment or change any transaction.</div><div class="dialog-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="primary">Compare balances</button></div></form><div id="reconcileResult" class="stack" hidden></div>
+</dialog>
+      <dialog id="currencyDialog" class="app-dialog">
+<div class="dialog-head"><div><span class="eyebrow">DISPLAY</span><h2>Base currency</h2><div class="muted">Net worth will be converted into this currency.</div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+<form id="currencyForm" class="form-grid"><label>Currency<select id="baseCurrencySelect"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label><div class="dialog-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="primary">Use currency</button></div></form>
+</dialog>
+      <dialog id="transactionDialog" class="app-dialog">
+<div class="dialog-head"><div><span class="eyebrow">TRANSACTION</span><h2 id="transactionDetailTitle">Activity</h2><div id="transactionDetailMeta" class="muted"></div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+<div class="detail-balance"><strong id="transactionDetailAmount">₦0</strong><span id="transactionDetailContext" class="muted"></span></div>
+<div id="transactionReviewNavigation" class="transaction-review-navigation" hidden><button type="button" id="transactionReviewPrevious" aria-label="Previous item">← Previous</button><span id="transactionReviewPosition" class="muted"></span><button type="button" id="transactionReviewNext">Next item →</button></div>
+<div class="detail-section"><div class="eyebrow">STATUS</div><div id="transactionDetailStatus" class="detail-callout"></div></div>
+<div id="transactionCategoryCorrectionSection" class="detail-section" hidden><div class="eyebrow">CORRECT CATEGORY</div><div class="category-correction-controls"><input id="transactionCategoryCorrectionInput" type="text" maxlength="64" autocomplete="off" placeholder="Enter the correct category" aria-label="Correct transaction category"><button type="button" id="transactionCategoryCorrectionSave" class="primary">Save correction</button></div><div class="muted">Your correction helps OmniPocket learn this merchant for future imports.</div></div>
+<div id="transactionDuplicateSection" class="detail-section duplicate-review-section" hidden><div class="eyebrow">POSSIBLE DUPLICATE</div><div id="transactionDuplicateInfo" class="detail-callout"></div><div class="dialog-actions"><button type="button" id="transactionDuplicateOpenMatch">Compare matching entry</button><button type="button" id="transactionDuplicateKeepBoth" class="primary">Keep both transactions</button></div><div class="muted">Nothing is merged or removed automatically. Compare the entries before deciding.</div></div><div id="transactionSuggestionSection" class="detail-section" hidden><div class="eyebrow">SMART CATEGORY</div><div id="transactionSuggestion" class="detail-callout"></div><div class="dialog-actions"><button type="button" id="transactionAcceptSuggestion" class="primary">Accept suggestion</button></div></div><div id="transactionHandlingSection" class="detail-section" hidden><div class="eyebrow">SMART HANDLING</div><div id="transactionHandling" class="detail-callout"></div><div class="dialog-actions"><button type="button" id="transactionAcceptHandling" class="primary">Accept transfer</button></div></div><div id="transactionPairSection" class="detail-section" hidden><div class="eyebrow">TRANSFER MATCH</div><div id="transactionPair" class="detail-callout"></div><div class="dialog-actions"><button type="button" id="transactionAcceptPair" class="primary">Merge as transfer</button></div></div>
+<div class="detail-section"><div class="eyebrow">GOALS</div><div id="transactionDetailGoals" class="stack"></div></div><div class="detail-section"><div class="eyebrow">NOTE</div><div id="transactionDetailNote" class="muted">No note.</div></div>
+<div class="dialog-actions"><button type="button" id="transactionReceiptButton" onclick="openTransactionReceipt(document.getElementById('transactionDialog').dataset.transactionId)">View receipt</button><button type="button" id="transactionReviewButton">Mark for review</button><button type="button" id="transactionEditButton">Edit</button><button type="button" id="transactionDeleteButton">Delete</button><button type="button" class="primary" onclick="this.closest('dialog').close()">Done</button></div>
+</dialog>
+      <dialog id="editTransactionDialog" class="app-dialog">
+<div class="dialog-head"><div><span class="eyebrow">TRANSACTION</span><h2>Edit activity</h2></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+<form id="editTransactionForm" class="form-grid">
+<label>Type<select id="editTxType"><option value="income">Add money</option><option value="expense">Spend</option><option value="transfer">Transfer</option><option value="withdrawal">Cash out</option><option value="adjustment">Adjustment</option></select></label><label>Account<select id="editTxSource" required></select></label><label id="editTxDestinationWrap">Destination<select id="editTxDestination"></select></label><label>Amount<input id="editTxAmount" type="number" min="0.01" step="0.01" required></label><label id="editTxReceivedWrap">Received amount<input id="editTxReceived" type="number" min="0" step="0.01"></label><label id="editTxFxWrap">Actual FX rate<input id="editTxFxRate" type="number" min="0" step="0.000001"></label>
+<label>Date<input id="editTxDate" type="date" required></label>
+<label>Category / label<input id="editTxCategory"></label>
+<label>Note<input id="editTxNote"></label>
+<label>Status<select id="editTxStatus"><option value="recorded">Recorded</option><option value="needs_review">Handle later</option></select></label>
+<div class="dialog-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="primary">Save changes</button></div>
+</form>
+</dialog>
+      <dialog id="smartParserDialog" class="app-dialog"><div class="dialog-head"><div><span class="eyebrow">SMART ENTRY</span><h2>Parse an alert</h2><div class="muted">Paste a bank/SMS alert. Parsing stays in your browser.</div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div><div class="form-grid"><label>Alert text<textarea id="smartTextInput" rows="6" placeholder="Paste the transaction SMS here…"></textarea></label><div class="dialog-actions"><button type="button" id="smartPasteButton">Paste clipboard</button><button type="button" id="smartParseButton" class="primary">Parse</button></div><div id="smartResult" class="detail-callout" hidden><div><strong id="smartAmount"></strong> · <span id="smartCategory"></span> · <span id="smartDate"></span></div><div class="dialog-actions"><button type="button" id="smartApprove" class="primary">Approve & log</button></div></div><label>Receipt image<input id="smartReceiptInput" type="file" accept="image/*"></label><div id="receiptStatus" class="muted">Images stay on-device. A bundled local OCR engine can be attached without changing the parser.</div></div></dialog>
+      <dialog id="dashboardSettingsDialog" class="app-dialog"><div class="dialog-head"><div><span class="eyebrow">WORKSPACE</span><h2>Customize dashboard</h2><div class="muted">Choose visible nodes and their order.</div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div><form id="dashboardSettingsForm" class="form-grid"><div class="check-list">
+<label class="check-row"><input type="checkbox" data-widget-hidden="networth" checked> Net worth</label><label class="check-row"><input type="checkbox" data-widget-hidden="trend" checked> Wealth trend</label><label class="check-row"><input type="checkbox" data-widget-hidden="goals" checked> Goals</label><label class="check-row"><input type="checkbox" data-widget-hidden="accounts" checked> Accounts</label><label class="check-row"><input type="checkbox" data-widget-hidden="activity" checked> Activity</label><label class="check-row"><input type="checkbox" data-widget-hidden="quick" checked> Quick actions</label><label class="check-row"><input type="checkbox" data-widget-hidden="fx" checked> FX cache</label><label class="check-row"><input type="checkbox" data-widget-hidden="relations" checked> Relationship graph</label><label class="check-row"><input type="checkbox" data-widget-hidden="insights" checked> Financial signals</label><label class="check-row"><input type="checkbox" data-widget-hidden="spending" checked> Spending mix</label></div><label>Widget order <select id="widgetOrderSelect"><option value="networth,trend,goals,accounts,activity,quick,fx,relations,insights,spending">Wealth → Trend → Goals → Accounts → Activity → Quick → FX → Network → Intelligence → Spending</option><option value="quick,networth,accounts,activity,goals,trend,fx,insights,spending">Quick → Wealth → Accounts → Activity → Goals → Trend → FX → Intelligence → Spending</option><option value="trend,networth,goals,activity,accounts,fx,quick,insights,spending">Trend → Wealth → Goals → Activity → Accounts → FX → Quick → Intelligence → Spending</option></select></label><div class="dialog-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="primary">Save workspace</button></div></form></dialog>
+      <dialog id="quickDialog" class="app-dialog">
+<div class="dialog-head"><div><span class="eyebrow">QUICK ENTRY</span><h2 id="quickTitle">Add money</h2></div><button class="icon-button" type="button" onclick="this.closest('dialog').close()">✕</button></div>
+<form id="quickForm" class="form-grid">
+<label><span id="quickAmountLabel">Amount</span><input id="quickAmount" inputmode="decimal" type="number" min="0.01" step="0.01" required></label>
+<label>Account<select id="quickAccount" required></select></label>
+<div id="quickDestinationWrap"><label>Destination<select id="quickDestination"></select></label></div>
+<div id="quickReceivedWrap"><label><span id="quickReceivedLabel">Received</span><input id="quickReceivedAmount" type="number" min="0" step="0.01"></label><label>Received currency<select id="quickReceivedCurrency"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label></div>
+<div id="quickFxWrap"><label>Actual FX rate <span class="muted">(optional)</span><input id="quickFxRate" type="number" min="0" step="0.000001"></label></div>
+<div id="quickCategoryWrap"><label><span id="quickCategoryLabel">Category</span><input id="quickCategory" list="quickCategoryOptions" maxlength="80" placeholder="e.g. Groceries, Salary, Fuel"><datalist id="quickCategoryOptions"><option value="Food"></option><option value="Transport"></option><option value="Utilities"></option><option value="Shopping"></option><option value="Housing"></option><option value="Health"></option><option value="Salary"></option><option value="Other"></option></datalist></label></div>
+<div id="quickStatusWrap"><label>Status<select id="quickStatus"><option value="recorded">Recorded</option><option value="needs_review">Handle later</option></select></label></div>
+<label>Date<input id="quickDate" type="date" required></label>
+<label>Note <span class="muted">(optional)</span><input id="quickNote" maxlength="120" placeholder="What was this?"></label>
+<div id="quickTxGoals" class="check-list"></div>
+<div class="dialog-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form></dialog>
+      <dialog id="statementImportDialog" class="app-dialog">
+  <div class="dialog-head"><div><span class="eyebrow">LOCAL IMPORT</span><h2>Bank statement import</h2><div class="muted">CSV, XLSX and XLS files are processed locally. New rows enter the review queue.</div></div><button type="button" class="icon-button" onclick="this.closest('dialog').close()">✕</button></div>
+  <div class="form-grid">
+    <label>Account<select id="statementImportAccount"></select></label>
+    <label>Statement file<input id="statementImportFilePicker" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
+    <div id="statementMappingPanel" class="statement-mapping-panel" hidden>
+      <div><span class="eyebrow">COLUMN MAPPING</span><strong>Tell OmniPocket what each column means</strong></div>
+      <label>Date<select id="statementMapDate"></select></label>
+      <label>Description / narration <span class="muted">(optional)</span><select id="statementMapDescription"></select></label>
+      <label>Reference <span class="muted">(optional)</span><select id="statementMapReference"></select></label>
+      <label>Signed amount <span class="muted">(use this if positive = money in, negative = money out)</span><select id="statementMapAmount"></select></label>
+      <div class="mapping-divider">OR</div>
+      <label>Debit / money out <span class="muted">(optional)</span><select id="statementMapDebit"></select></label>
+      <label>Credit / money in <span class="muted">(optional)</span><select id="statementMapCredit"></select></label>
+      <label class="statement-remember"><input id="statementRememberMapping" type="checkbox" checked> Remember this mapping for this account/institution</label>
+      <div class="dialog-actions"><button id="statementPreviewButton" type="button" class="primary">Preview transactions</button></div>
+    </div>
+    <div id="statementImportSummary" class="detail-callout">Choose an account and statement file.</div>
+    <div id="statementImportPreview" class="stack"></div>
+    <div class="dialog-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="button" id="statementImportConfirm" class="primary" disabled>Import to review</button></div>
+  </div>
+</dialog>
+      <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+      <script src="_build.js"></script>
+      <script src="storage.js"></script>
+      <script src="domain.js"></script>
+      <script src="bus.js"></script>
+      <script src="bank-core.js"></script>
+      <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+      <script src="supabase-client.js"></script>
+      <script src="service-checkout.js"></script>
+      <script src="bank-connection.js"></script>
+      <script src="bank-sync-ui.js"></script>
+      <script src="payments-ui.js"></script>
+      <script src="importer.js"></script>
+      <script src="quick-entry-ui.js"></script>
+      <script src="transfer-helpers.js"></script>
+      <script src="goals-ui.js"></script>
+      <script src="accounts-ui.js"></script>
+      <script src="app.js"></script>
+      <script src="omni-ai.js"></script>
+      <script src="management-ui.js"></script>
+      <script src="v1-completion.js"></script>
+      <script src="production-hardening.js"></script>
+      <script src="financial-services.js"></script>
+      <script src="architecture.js"></script>
+      <script src="diagnostics.js"></script>
+    </body>
+</html>
