@@ -2195,8 +2195,36 @@ async function submitOmniPayment() {
   finally { if(submit){submit.disabled=false;submit.textContent="Continue";} }
 }
 
+
+function renderServicesFx(){
+ const amount=Number($("servicesFxAmount")?.value),from=$("servicesFxFrom")?.value||"NGN",to=$("servicesFxTo")?.value||"USD",result=$("servicesFxResult"),label=$("servicesFxRate");
+ if(!result||!label)return;if(!Number.isFinite(amount)||amount<0){result.textContent="Enter a valid amount";label.textContent="";return;}
+ result.textContent=money(convert(amount,from,to),to);const r=rate(from,to);
+ label.textContent=(Number.isFinite(r)?"1 "+from+" ≈ "+Number(r).toLocaleString(undefined,{maximumFractionDigits:6})+" "+to:"Rate unavailable")+" · "+(state.settings.fx?.source||"bundled rates")+(state.settings.fx?.updatedAt?" · Updated "+new Date(state.settings.fx.updatedAt).toLocaleString():"");
+}
+function launchUssd(code){
+ const normalized=String(code||"").trim();if(!/^\*[0-9*]+#$/.test(normalized))return alert("Enter a valid USSD code, starting with * and ending with #.");
+ if(!confirm("Open this USSD code in your phone dialer? Your bank or network will handle the transaction; OmniPocket cannot verify the result."))return;
+ window.location.href="tel:"+normalized.replace(/#/g,"%23");
+}
+document.addEventListener("input",e=>{if(e.target.matches("#servicesFxAmount"))renderServicesFx();});
+document.addEventListener("change",e=>{if(e.target.matches("#servicesFxFrom,#servicesFxTo"))renderServicesFx();});
+document.addEventListener("click",e=>{
+ if(e.target.closest("#servicesFxSwap")){const x=$("servicesFxFrom"),y=$("servicesFxTo");if(x&&y){const v=x.value;x.value=y.value;y.value=v;renderServicesFx();}return;}
+ if(e.target.closest("#servicesRefreshFx")){refreshFxRates().then(renderServicesFx);return;}
+ const action=e.target.closest("[data-service-action]")?.dataset.serviceAction;if(!action)return;
+ if(action==="send-money"){openPaymentFlow();return;}if(action==="buy-data"){launchUssd("*737*4#");return;}if(action==="check-balance"){launchUssd("*737*6*1#");return;}
+ if(action==="custom-ussd"){const code=prompt("Enter your bank or network USSD code (for example, *123#):");if(code)launchUssd(code);return;}
+ if(action==="ussd-transfer"||action==="kuda-topup"){
+  const kuda=action==="kuda-topup",d=document.createElement("dialog");d.className="app-dialog";
+  d.innerHTML=kuda?'<div class="dialog-head"><div><span class="eyebrow">GTBANK · KUDA</span><h2>Top up Kuda</h2><p class="muted">Prepare a GTBank USSD top-up. Confirm details with your bank.</p></div><button type="button" class="icon-button" data-close>✕</button></div><form class="form-grid"><label>Amount (NGN)<input name="amount" inputmode="numeric" pattern="[0-9]+" required></label><div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Open dialer</button></div></form>':'<div class="dialog-head"><div><span class="eyebrow">GTBANK · USSD TRANSFER</span><h2>Transfer with USSD</h2><p class="muted">Generate a code, then complete it with your bank.</p></div><button type="button" class="icon-button" data-close>✕</button></div><form class="form-grid"><label>Destination bank<select name="bank"><option value="gt">GTBank</option><option value="other">Other bank</option></select></label><label>Amount (NGN)<input name="amount" inputmode="numeric" pattern="[0-9]+" required></label><label>10-digit account number<input name="account" inputmode="numeric" maxlength="10" minlength="10" pattern="[0-9]{10}" required></label><div class="dialog-actions"><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Open dialer</button></div></form>';
+  document.body.appendChild(d);d.showModal();d.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>d.close()));d.addEventListener("close",()=>d.remove(),{once:true});
+  d.querySelector("form").addEventListener("submit",ev=>{ev.preventDefault();const data=new FormData(ev.currentTarget),amount=String(data.get("amount")||"").trim(),acct=String(data.get("account")||"").trim();if(!/^[0-9]{1,9}$/.test(amount)||Number(amount)<=0)return alert("Enter a valid whole-number amount.");if(!kuda&&!/^[0-9]{10}$/.test(acct))return alert("Account number must contain exactly 10 digits.");const code=kuda?"*737*50*"+String(Number(amount))+"*416#":(data.get("bank")==="gt"?"*737*1*":"*737*2*")+String(Number(amount))+"*"+acct+"#";d.close();launchUssd(code);});
+ }
+});
+
 function navigate(page) {
-  const names = ["Home","Accounts","Goals","Activity","Payments","Calendar","Insights","Budgets","Recurring","More"];
+  const names = ["Home","Services","Accounts","Goals","Activity","Payments","Calendar","Insights","Budgets","Recurring","More"];
   names.forEach(name => {
     const view = $("page"+name);
     if (view) view.hidden = name !== page;
@@ -2204,6 +2232,7 @@ function navigate(page) {
   document.querySelectorAll(".nav-item[data-page]").forEach(button => button.classList.toggle("active", button.dataset.page === page));
   document.querySelector(".main-content")?.scrollTo({top:0,behavior:"smooth"});
   if(page === "Payments") refreshPaymentCenter();
+  if(page === "Services") renderServicesFx();
   if(page === "Calendar") renderCalendarPage();
   if(page === "Insights") renderInsightsPage();
   if(page === "Budgets") window.OmniPocketManagement?.renderBudgets();

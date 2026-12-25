@@ -38,7 +38,8 @@
       </button>
     </header>
     <main class="main-content">
-      <div id="pageHome" class="page-view">
+      <div id="pageHome" class="page-view"><section class="home-services surface"><div><span class="eyebrow">OMNIPOCKET · YOUR FINANCIAL TOOLKIT</span><h1>What do you need to do?</h1><p class="muted">Send money, buy data, convert currencies or manage your finances.</p></div><div class="home-service-actions">
+<button type="button" data-service-action="send-money"><span class="material-symbols-outlined">send</span><strong>Send money</strong></button><button type="button" data-service-action="buy-data"><span class="material-symbols-outlined">wifi</span><strong>Buy data</strong></button><button type="button" data-page="Services"><span class="material-symbols-outlined">currency_exchange</span><strong>Convert FX</strong></button><button type="button" data-page="Services"><span class="material-symbols-outlined">grid_view</span><strong>All services</strong></button></div></section>
         <section class="hero-card surface"><div class="eyebrow">GLOBAL NET WORTH</div><div class="hero-row"><div><h1 id="netWorth">₦0</h1><button type="button" class="text-button" id="baseCurrencyButton">NGN · Base currency</button></div><div class="pulse-node"><span></span></div></div><div class="hero-meta"><span id="accountCount">0 accounts</span><span>•</span><span id="syncState">Local</span></div></section>
         <section class="money-overview surface" aria-labelledby="moneyOverviewTitle">
           <div class="money-overview-head">
@@ -247,6 +248,24 @@
           </div>
         </section>
       </div>
+      <div id="pageServices" class="page-view" hidden><section class="page-card services-workspace">
+<div class="page-heading"><div><span class="eyebrow">OMNIPOCKET · EVERYDAY FINANCE</span><h1>Financial services</h1><p class="page-intro">Do what you came here to do. No expense tracking or account setup required.</p></div></div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">MOVE MONEY</span><h2>Payments & transfers</h2></div></div><div class="service-action-grid">
+<button type="button" class="service-action service-action-primary" data-service-action="send-money"><span class="material-symbols-outlined">send</span><strong>Send money</strong><small>Prepare a bank transfer or continue through your bank</small></button>
+<button type="button" class="service-action" data-service-action="ussd-transfer"><span class="material-symbols-outlined">dialpad</span><strong>Transfer with USSD</strong><small>Generate a GTBank transfer code and open your phone dialer</small></button>
+<button type="button" class="service-action" data-service-action="buy-data"><span class="material-symbols-outlined">wifi</span><strong>Buy data</strong><small>Open the GTBank data purchase menu</small></button>
+<button type="button" class="service-action" data-service-action="check-balance"><span class="material-symbols-outlined">account_balance</span><strong>Check bank balance</strong><small>Open the GTBank balance menu</small></button>
+<button type="button" class="service-action" data-service-action="kuda-topup"><span class="material-symbols-outlined">wallet</span><strong>Top up Kuda</strong><small>Prepare a GTBank-to-Kuda USSD code</small></button>
+<button type="button" class="service-action" data-service-action="custom-ussd"><span class="material-symbols-outlined">dialpad</span><strong>Other USSD code</strong><small>Open a code supplied by your bank or network</small></button>
+</div><p class="page-footnote">USSD actions open your device dialer. Your bank or mobile operator handles the transaction, and OmniPocket cannot confirm completion from the dialer. Available codes depend on your bank, account and network.</p></div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">CURRENCY TOOLS</span><h2>Convert currencies</h2><p class="muted">Use the latest cached rate or refresh when online. Indicative conversion only; your provider may use a different rate or fee.</p></div><button type="button" class="secondary" id="servicesRefreshFx"><span class="material-symbols-outlined">refresh</span> Refresh rates</button></div>
+<div class="fx-converter"><label>Amount<input id="servicesFxAmount" type="number" min="0" step="any" value="100" inputmode="decimal"></label><label>From<select id="servicesFxFrom"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label><button type="button" class="fx-swap" id="servicesFxSwap" aria-label="Swap currencies"><span class="material-symbols-outlined">swap_horiz</span></button><label>To<select id="servicesFxTo"><option>USD</option><option>NGN</option><option>GBP</option><option>EUR</option></select></label><div class="fx-result" aria-live="polite"><span class="eyebrow">ESTIMATED CONVERSION</span><strong id="servicesFxResult">—</strong><small id="servicesFxRate">Using cached rates</small></div></div></div>
+<div class="services-section"><div class="section-heading"><div><span class="eyebrow">OPTIONAL MONEY MANAGEMENT</span><h2>Manage your money</h2><p class="muted">Only use these tools if you want to track, organise or understand your finances.</p></div></div><div class="service-link-grid">
+<button type="button" data-page="Accounts"><span class="material-symbols-outlined">account_balance_wallet</span><span><strong>Accounts & balances</strong><small>Connect banks or manage wallets</small></span></button>
+<button type="button" data-page="Activity"><span class="material-symbols-outlined">receipt_long</span><span><strong>Transactions</strong><small>Optional personal ledger</small></span></button>
+<button type="button" data-page="Insights"><span class="material-symbols-outlined">monitoring</span><span><strong>Financial insights</strong><small>Reports and trends</small></span></button>
+<button type="button" data-page="Budgets"><span class="material-symbols-outlined">savings</span><span><strong>Budgets & planning</strong><small>Set limits and plan ahead</small></span></button>
+</div></div></section></div>
       <div id="pageAccounts" class="page-view" hidden>
         <section class="surface page-card accounts-control-center">
           <div class="widget-head">
@@ -437,6 +456,7 @@
               <div class="muted">OmniPocket preferences and data tools.</div>
             </div>
             <div class="more-destinations">
+              <button type="button" data-page="Services"><span class="material-symbols-outlined">grid_view</span><span><strong>Financial services</strong><small>Payments, USSD, data and currency conversion</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Accounts"><span class="material-symbols-outlined">account_balance_wallet</span><span><strong>Accounts</strong><small>Balances, bank connections and reconciliation</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Goals"><span class="material-symbols-outlined">flag</span><span><strong>Goals</strong><small>Targets and progress tracking</small></span><span class="material-symbols-outlined">chevron_right</span></button>
               <button type="button" data-page="Payments"><span class="material-symbols-outlined">payments</span><span><strong>Payments</strong><small>Payment intents and confirmation status</small></span><span class="material-symbols-outlined">chevron_right</span></button>
@@ -493,8 +513,8 @@
       </button>
       <nav class="bottom-nav" aria-label="Primary navigation">
         <button type="button" class="nav-item active" data-page="Home"><span class="material-symbols-outlined">space_dashboard</span><span>Home</span></button>
+        <button type="button" class="nav-item" data-page="Services"><span class="material-symbols-outlined">grid_view</span><span>Services</span></button>
         <button type="button" class="nav-item" data-page="Activity"><span class="material-symbols-outlined">receipt_long</span><span>Activity</span></button>
-        <button type="button" class="nav-item" data-page="Calendar"><span class="material-symbols-outlined">calendar_month</span><span>Calendar</span></button>
         <button type="button" class="nav-item" data-page="Insights"><span class="material-symbols-outlined">monitoring</span><span>Insights</span></button>
         <button type="button" class="nav-item" data-page="More"><span class="material-symbols-outlined">menu</span><span>More</span></button>
       </nav>

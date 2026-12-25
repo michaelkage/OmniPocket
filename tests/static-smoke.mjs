@@ -59,7 +59,7 @@ assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(client + app), "Supabase URL m
 // otherwise the PWA serves index.html in place of the missing JS when offline.
 const sw = fs.readFileSync("sw.js", "utf8");
 assert(/const CACHE="omnipocket-shell-v\d+"/.test(sw), "service worker must version its shell cache");
-assert(sw.includes('const CACHE="omnipocket-shell-v24"'), "shell cache must be bumped when the app shell changes");
+assert(sw.includes('const CACHE="omnipocket-shell-v25"'), "shell cache must be bumped when the app shell changes");
 const cacheLine = sw.split("\n").find(line => line.includes("const ASSETS="));
 assert(cacheLine, "sw.js must declare an ASSETS list");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {
@@ -161,3 +161,10 @@ assert(app.includes("function exportFinancialReport()"), "Financial reports must
 assert(app.includes("data-report-category") && app.includes("data-report-month"), "Report rows and categories must drill into Activity");
 assert(app.includes("renderFinancialReports();"), "Financial reports must refresh when the Insights page renders");
 console.log("OmniPocket static smoke tests passed");
+assert(html.includes('id="pageServices"'), "financial services must have a dedicated workspace");
+assert(html.includes('data-service-action="buy-data"'), "data purchase USSD shortcut must be discoverable");
+assert(html.includes('id="servicesFxAmount"'), "standalone FX conversion must not require ledger tracking");
+assert(html.includes('data-page="Services"'), "Services must be a primary navigation destination");
+assert(app.includes("function renderServicesFx()"), "services FX converter must use the financial engine");
+assert(app.includes('launchUssd("*737*4#")'), "GTBank data shortcut must use the established USSD code");
+assert(app.includes("function launchUssd(code)"), "USSD handoffs must be validated before opening the dialer");

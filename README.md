@@ -1,6 +1,6 @@
 # OmniPocket
 
-OmniPocket is a local-first, multi-currency wealth tracker designed to give a single connected view of money across bank accounts, cash, digital wallets, and locked savings.
+OmniPocket is a multi-purpose financial services platform. People can use everyday services such as bank transfers, USSD handoffs, data purchases and currency conversion without tracking expenses; optional wealth, account and money-management tools are available when they want them.
 
 ## V1 foundation
 
@@ -59,3 +59,7 @@ A native Android application is being developed alongside the existing web/PWA. 
 ## Money management
 
 The web app includes dedicated **Budgets** and **Recurring payments** workspaces. Budgets support weekly, monthly, quarterly and yearly limits, convert eligible expenses into the budget currency, and exclude pending, failed, reversed, superseded and review-only activity. Recurring schedules support income and expenses, explicit next dates, pause/resume, and a deliberate **Record as paid** action. Recording creates a linked ledger transaction, updates the account balance through the canonical balance engine, and advances that occurrence exactly once. Schedules are reminders and forecasts only; they never initiate payments. Historical recurring-pattern detection remains separate from user-managed schedules.\n\nThe Insights workspace includes ledger-based financial reports with selectable 6/12/24-month and year-to-date periods, monthly income-versus-expense comparisons, category breakdowns, savings-rate KPIs, month drill-downs and CSV export. Reports convert effective recorded movements to base currency and exclude pending, failed, reversed, superseded, review-only and transfer movements. The Home Money Overview combines period-based recorded income, expenses and net savings with active account balances, budget health and normalized recurring commitments. Its income and expense totals drill into the matching Activity period. The Activity ledger includes last-30-day cash-flow totals, direct income/expense/transfer entry, flexible categories, date/type/status/category filters, and CSV export of matching transactions.
+
+## Financial services experience
+
+The primary Services workspace puts payments, GTBank USSD shortcuts (data purchase, balance check, bank transfers and Kuda top-up) and a standalone FX converter ahead of optional personal-finance tracking. USSD handoffs open the device dialer and are completed by the bank or mobile operator; OmniPocket does not claim that a dialer handoff is a successful payment. The FX tool uses the app's current cached/live rate matrix and labels the result as indicative. The web client cannot select a SIM or verify USSD completion; the native Android DadPay SIM-routing layer remains the platform for explicit SIM selection.
