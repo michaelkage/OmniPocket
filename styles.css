@@ -2345,3 +2345,8 @@ body{background:var(--md-sys-color-background)}
 @media(max-width:480px){.omni-ai-chat-form{grid-template-columns:1fr}.omni-ai-chat-form button{justify-self:end}}
 
 @media(max-width:520px){.bottom-nav{padding-left:4px;padding-right:4px}.nav-item{min-width:0;flex:1;font-size:17px}.nav-item span{font-size:9px}}
+
+.omni-ai-chat-submit{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.omni-ai-mic{border:1px solid var(--md-sys-color-outline);border-radius:99px;padding:9px 12px;background:transparent;color:var(--md-sys-color-on-surface);font-size:12px}
+.omni-ai-mic.is-listening{border-color:#b3261e;color:#b3261e;background:color-mix(in srgb,#b3261e,transparent 92%)}
+@media(max-width:480px){.omni-ai-chat-submit{flex-direction:row;justify-content:flex-end}}

@@ -496,16 +496,16 @@
               <div class="widget-head"><div><span class="eyebrow">02 · FINANCIAL ASSISTANT</span><h2>Talk money with Omni</h2></div><span class="status-chip">You stay in control</span></div>
               <label class="omni-ai-consent"><input type="checkbox" id="omniAiContextConsent"><span><strong>Allow financial summary for this conversation</strong><small>Off by default. Shares account totals, this month's income/expenses and top categories — not raw transaction descriptions or account numbers.</small></span></label>
               <div id="omniAiChatLog" class="omni-ai-chat-log" role="log" aria-live="polite"><div class="omni-ai-message omni-ai-assistant"><strong>Omni</strong><p>Hey! I can help you think through spending, budgets and cash flow. Connect a model to get started.</p></div></div>
-              <form id="omniAiChatForm" class="omni-ai-chat-form"><textarea id="omniAiChatInput" rows="2" maxlength="1800" placeholder="Ask about budgeting, cash flow or a money decision…" required></textarea><button class="primary" id="omniAiChatSend" type="submit" disabled>Send</button></form>
+              <form id="omniAiChatForm" class="omni-ai-chat-form"><textarea id="omniAiChatInput" rows="2" maxlength="1800" placeholder="Ask about budgeting, cash flow or a money decision…" required></textarea><div class="omni-ai-chat-submit"><button type="button" class="secondary omni-ai-mic" id="omniAiChatMic" aria-label="Speak your message">🎙 Speak</button><button class="primary" id="omniAiChatSend" type="submit" disabled>Send</button></div></form>
               <div class="omni-ai-chat-actions"><button type="button" class="secondary" id="omniAiSuggestions" disabled>✦ Get spending suggestions</button><button type="button" class="secondary" id="omniAiClearChat">Clear conversation</button></div>
-              <p class="page-footnote" id="omniAiChatStatus" role="status">Conversation stays in memory and clears when you reload or clear it. Omni AI does not execute transactions.</p>
+              <p class="page-footnote" id="omniAiVoiceStatus" role="status">Voice input uses your browser speech-recognition service; OmniPocket does not store audio.</p><p class="page-footnote" id="omniAiChatStatus" role="status">Conversation stays in memory and clears when you reload or clear it. Omni AI does not execute transactions.</p>
             </section>
           </div>
           <section class="omni-ai-panel">
             <div class="widget-head"><div><span class="eyebrow">03 · SMART RECORDING</span><h2>Turn a sentence into a transaction</h2></div><span class="status-chip">Review before saving</span></div>
             <label class="omni-ai-prompt-label" for="omniAiPrompt">Describe an income or expense</label>
             <textarea id="omniAiPrompt" rows="3" maxlength="1200" placeholder="I spent ₦8,500 on lunch today."></textarea>
-            <div class="omni-ai-examples"><button type="button" data-ai-example="I spent ₦8,500 on lunch today.">Expense example</button><button type="button" data-ai-example="I received ₦250,000 salary yesterday.">Income example</button></div>
+            <div class="omni-ai-examples"><button type="button" data-ai-example="I spent ₦8,500 on lunch today.">Expense example</button><button type="button" data-ai-example="I received ₦250,000 salary yesterday.">Income example</button><button type="button" class="omni-ai-mic" id="omniAiTransactionMic">🎙 Speak transaction</button></div>
             <div class="dialog-actions"><button type="button" class="primary" id="omniAiParse" disabled>✳ Create transaction draft</button></div>
             <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
             <div id="omniAiDraft" class="omni-ai-draft" hidden></div>

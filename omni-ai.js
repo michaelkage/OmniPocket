@@ -6,6 +6,8 @@
   let connected = false;
   let busy = false;
   let currentDraft = null;
+  let activeRecognition = null;
+  let activeMicButton = null;
   let conversation = [];
   const today = () => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"); };
   const state = () => window.omnipocketState || {};
@@ -100,6 +102,28 @@
     return text.trim();
   }
   async function ask(messages,{json=false}={}) { return providerRequest(messages,{json}); }
+  function startVoiceCapture(targetId,buttonId) {
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Speech){setStatus("omniAiVoiceStatus","Voice input is not supported by this browser. You can still type your message.");return;}
+    if(activeRecognition){activeRecognition.stop();if(activeMicButton===buttonId)return;}
+    const target=$(targetId),button=$(buttonId),base=target.value.trim();
+    const recognition=new Speech();activeRecognition=recognition;activeMicButton=buttonId;
+    recognition.lang="en-NG";recognition.interimResults=true;recognition.continuous=false;
+    button.classList.add("is-listening");button.textContent="◼ Stop listening";
+    setStatus("omniAiVoiceStatus","Listening… speak clearly. Your transcript will appear in the text box for review.");
+    recognition.onresult=event=>{
+      let finalText="",interim="";
+      for(let i=0;i<event.results.length;i++){const text=event.results[i][0]?.transcript||"";if(event.results[i].isFinal)finalText+=text+" ";else interim+=text;}
+      target.value=(base+(base&&finalText?" ":"")+finalText+interim).slice(0,target.maxLength||1800);
+    };
+    recognition.onerror=event=>setStatus("omniAiVoiceStatus",event.error==="not-allowed"?"Microphone permission was denied. Allow microphone access or type instead.":"Voice input stopped: "+event.error+". You can type instead.",true);
+    recognition.onend=()=>{
+      if(activeRecognition===recognition){activeRecognition=null;activeMicButton=null;}
+      button.classList.remove("is-listening");button.textContent=buttonId==="omniAiChatMic"?"🎙 Speak":"🎙 Speak transaction";
+      setStatus("omniAiVoiceStatus","Voice input finished. Review the transcript before sending or creating a draft.");
+    };
+    try{recognition.start();}catch(error){activeRecognition=null;activeMicButton=null;button.classList.remove("is-listening");button.textContent=buttonId==="omniAiChatMic"?"🎙 Speak":"🎙 Speak transaction";setStatus("omniAiVoiceStatus","Could not start voice input. Check microphone permission.",true);}
+  }
   function appendMessage(role,text) {
     conversation.push({role,content:text});
     const el=document.createElement("div");el.className="omni-ai-message "+(role==="user"?"omni-ai-user":"omni-ai-assistant");
@@ -141,6 +165,8 @@
     });
   }
   $("omniAiProvider").addEventListener("change",updateProviderFields);
+  $("omniAiChatMic").addEventListener("click",()=>startVoiceCapture("omniAiChatInput","omniAiChatMic"));
+  $("omniAiTransactionMic").addEventListener("click",()=>startVoiceCapture("omniAiPrompt","omniAiTransactionMic"));
   $("omniAiSettingsForm").addEventListener("submit",e=>{
     e.preventDefault();const key=$("omniAiKey").value.trim();
     if(!key)return setStatus("omniAiChatStatus","Paste your API key to connect.",true);
@@ -175,5 +201,6 @@
   });
   document.addEventListener("click",e=>{const b=e.target.closest("[data-ai-example]");if(b)$("omniAiPrompt").value=b.dataset.aiExample;});
   restorePrefs();updateConnection();
+  window.addEventListener("pagehide",()=>{try{activeRecognition?.stop();}catch{}});
   window.OmniPocketAI={get connected(){return connected;},get provider(){return provider();},disconnect,clearConversation(){conversation=[];$("omniAiChatLog").innerHTML="";},buildFinancialContext};
 })();
