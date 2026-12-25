@@ -1554,8 +1554,8 @@ function renderCalendarPage() {
   $("calendarMonthLabel").textContent=monthLabel;
   const actual=new Map();
   (state.transactions||[]).forEach(t=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date||"")))return;const list=actual.get(t.date)||[];list.push(t);actual.set(t.date,list);});
-  const scheduled=new Map();
-  (state.recurringPayments||[]).filter(p=>p.active!==false).forEach(p=>{let cursor=String(p.nextDate||""),guard=0;while(cursor&&cursor.slice(0,7)===key(new Date(year,month,1)).slice(0,7)&&guard++<24){const items=scheduled.get(cursor)||[];items.push(p);scheduled.set(cursor,items);cursor=OmniPocketEngine.nextRecurringDate(cursor,p.cadence);}});
+  const scheduled=new Map(),monthStart=key(new Date(year,month,1)),monthEnd=key(new Date(year,month+1,0));
+  (state.recurringPayments||[]).filter(p=>p.active!==false).forEach(p=>{let cursor=String(p.nextDate||""),guard=0;while(cursor&&cursor<monthStart&&guard++<600)cursor=OmniPocketEngine.nextRecurringDate(cursor,p.cadence,p.anchorDay);while(cursor&&cursor<=monthEnd&&guard++<650){if(cursor>=monthStart){const items=scheduled.get(cursor)||[];items.push(p);scheduled.set(cursor,items);}cursor=OmniPocketEngine.nextRecurringDate(cursor,p.cadence,p.anchorDay);}});
   calendarScheduledMap=scheduled;
   const estimated=new Map();
   (window.OmniPocketEngine?.recurringExpenses?.(state,new Date(year,month+1,0))||[]).forEach(p=>{

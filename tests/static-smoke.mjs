@@ -28,6 +28,8 @@ const management = fs.readFileSync("management-ui.js", "utf8");
 assert(management.includes("function recordAsPaid"), "recurring schedules must support deliberate ledger recording");
 assert(management.includes("engine().budgetUsage"), "budget UI must use the canonical financial budget calculation");
 assert(management.includes("recurringOccurrenceDate"), "recurring ledger writes must be idempotent by occurrence");
+assert(app.includes("calendarScheduledMap.get(date)"), "calendar agenda must show each scheduled occurrence");
+assert(!fs.readFileSync("index.html", "utf8").includes('id="quickCategory" list="quickCategoryOptions" maxlength="80" required'), "hidden transfer category input must not block submission");
 const allApp = [app, management, fs.readFileSync("bank-connection.js", "utf8"), fs.readFileSync("bank-sync-ui.js", "utf8"), fs.readFileSync("payments-ui.js", "utf8"), fs.readFileSync("quick-entry-ui.js", "utf8"), fs.readFileSync("transfer-helpers.js", "utf8"), fs.readFileSync("goals-ui.js", "utf8"), fs.readFileSync("accounts-ui.js", "utf8"), fs.readFileSync("importer.js", "utf8")].join("\n");
 for (const marker of ["mono-exchange-token", "mono-account-sync", "omnipocket-payment-initiate"]) {
   assert(allApp.includes(marker), `Missing app integration marker: ${marker}`);
@@ -57,7 +59,7 @@ assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(client + app), "Supabase URL m
 // otherwise the PWA serves index.html in place of the missing JS when offline.
 const sw = fs.readFileSync("sw.js", "utf8");
 assert(/const CACHE="omnipocket-shell-v\d+"/.test(sw), "service worker must version its shell cache");
-assert(sw.includes('const CACHE="omnipocket-shell-v21"'), "shell cache must be bumped when the app shell changes");
+assert(sw.includes('const CACHE="omnipocket-shell-v22"'), "shell cache must be bumped when the app shell changes");
 const cacheLine = sw.split("\n").find(line => line.includes("const ASSETS="));
 assert(cacheLine, "sw.js must declare an ASSETS list");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {
