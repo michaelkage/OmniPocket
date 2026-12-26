@@ -99,7 +99,7 @@
   }
   function validateEnvelope(envelope){
     const data=envelope?.format==="omnipocket.drive-backup"?envelope.data:envelope;
-    const arrays=["accounts","transactions","goals","recurringPayments","budgets","snapshots"];
+    const arrays=["accounts","transactions","deletedExternalTransactions","goals","recurringPayments","budgets","snapshots"];
     if(!data||typeof data!=="object"||!data.settings||typeof data.settings!=="object")throw new Error("This file is not a valid OmniPocket backup.");
     for(const key of arrays)if(!Array.isArray(data[key]))throw new Error("Backup is missing the "+key+" data collection.");
     if(data.accounts.length>10000||data.transactions.length>1000000)throw new Error("Backup exceeds safe restore limits.");
@@ -128,7 +128,8 @@
     finally{busy=false;}
   }
   async function maybeAutomaticBackup(){
-    if(busy||!connected()||!token||tokenExpiresAt<=Date.now())return;
+    if(busy||!connected())return;
+    if(!token||tokenExpiresAt<=Date.now()){try{await authorize({silent:true});}catch{status("Google Drive authorization expired. Reconnect to resume automatic backups.",true);return;}}
     const schedule=integration().googleDriveAutoBackup||"daily";
     if(schedule==="off")return;
     const interval=schedule==="weekly"?7*86400000:86400000;
