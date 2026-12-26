@@ -30,6 +30,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
+import com.dadpay.data.NativeGoogleDriveBackup
 import com.dadpay.data.PreferencesRepository
 import com.dadpay.data.OmniPocketBackupBundle
 import com.dadpay.data.OmniPocketBackupCrypto
@@ -84,6 +91,29 @@ private fun OmniPocketApp() {
     var stagedStatementRows by remember { mutableStateOf<List<StatementRow>>(emptyList()) }
     var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
     var pendingBackupExport by remember { mutableStateOf<String?>(null) }
+    var driveAccount by remember { mutableStateOf<GoogleSignInAccount?>(null) }
+    val driveScope = remember { Scope(NativeGoogleDriveBackup.APP_DATA_SCOPE) }
+    val driveSignInClient = remember {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail().requestScopes(driveScope).build()
+        GoogleSignIn.getClient(context, options)
+    }
+    val driveSignInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            runCatching { GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java) }
+                .onSuccess { account ->
+                    driveAccount = account
+                    Toast.makeText(context, "Google Drive connected: ${account.email ?: "Google account"}.", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "Google sign-in was not completed.", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+    LaunchedEffect(Unit) {
+        driveSignInClient.silentSignIn().addOnCompleteListener { task ->
+            if (task.isSuccessful) driveAccount = task.result
+        }
+    }
 
     fun requestBackupPassphrase(title: String, onSubmit: (String) -> Unit) {
         val field = EditText(context).apply {
@@ -269,6 +299,69 @@ private fun OmniPocketApp() {
             NativeWealthScreen(
                 preview = backupPreview,
                 onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
+                driveAccountEmail = driveAccount?.email,
+                onConnectDrive = { driveSignInLauncher.launch(driveSignInClient.signInIntent) },
+                onBackupDrive = {
+                    val currentBackup = backupRaw
+                    val account = driveAccount
+                    if (account == null) {
+                        driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                        Toast.makeText(context, "Connect Google Drive, then choose Back up to Drive again.", Toast.LENGTH_LONG).show()
+                    } else if (currentBackup.isNullOrBlank()) {
+                        Toast.makeText(context, "Import or create your wealth ledger before backing up.", Toast.LENGTH_LONG).show()
+                    } else requestBackupPassphrase("Encrypt backup for Google Drive") { passphrase ->
+                        scope.launch {
+                            val result = runCatching {
+                                require(passphrase.length >= 12) { "Use a passphrase of at least 12 characters." }
+                                withContext(Dispatchers.IO) {
+                                    val accountHandle = account.account ?: error("Google account details are unavailable. Reconnect Google Drive.")
+                                    val token = GoogleAuthUtil.getToken(context, accountHandle, "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}")
+                                    val nativePrefs = repository.exportBackupData()
+                                    val envelope = OmniPocketBackupBundle.create(currentBackup, nativePrefs)
+                                    val encrypted = OmniPocketBackupCrypto.encrypt(envelope, passphrase, java.time.Instant.now().toString())
+                                    NativeGoogleDriveBackup.upload(token, encrypted)
+                                }
+                            }
+                            result.onSuccess { saved ->
+                                Toast.makeText(context, "Encrypted backup saved to your private Google Drive app data.", Toast.LENGTH_LONG).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Google Drive backup failed.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onRestoreDrive = {
+                    val account = driveAccount
+                    if (account == null) {
+                        driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                        Toast.makeText(context, "Connect Google Drive, then choose Restore from Drive again.", Toast.LENGTH_LONG).show()
+                    } else scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val accountHandle = account.account ?: error("Google account details are unavailable. Reconnect Google Drive.")
+                                val token = GoogleAuthUtil.getToken(context, accountHandle, "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}")
+                                val latest = NativeGoogleDriveBackup.list(token).firstOrNull() ?: error("No OmniPocket backups were found in this Google Drive account.")
+                                NativeGoogleDriveBackup.download(token, latest.id)
+                            }
+                        }
+                        result.onSuccess { encrypted ->
+                            requestBackupPassphrase("Unlock Google Drive backup") { passphrase ->
+                                scope.launch {
+                                    val restored = runCatching { importBackupContent(encrypted, passphrase) }
+                                    restored.onSuccess { saved ->
+                                        backupRaw = saved
+                                        syncRoomBestEffort(saved)
+                                        Toast.makeText(context, "Google Drive backup restored.", Toast.LENGTH_LONG).show()
+                                    }.onFailure { error ->
+                                        Toast.makeText(context, error.message ?: "Could not restore Google Drive backup.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not find a Google Drive backup.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
                 onExportBackup = {
                     val currentBackup = backupRaw
                     if (currentBackup.isNullOrBlank()) {

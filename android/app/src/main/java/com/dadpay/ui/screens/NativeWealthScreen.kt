@@ -80,6 +80,10 @@ fun NativeWealthScreen(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
     onExportBackup: () -> Unit,
+    driveAccountEmail: String?,
+    onConnectDrive: () -> Unit,
+    onBackupDrive: () -> Unit,
+    onRestoreDrive: () -> Unit,
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
@@ -433,6 +437,10 @@ private fun ImportContent(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
     onExportBackup: () -> Unit,
+    driveAccountEmail: String?,
+    onConnectDrive: () -> Unit,
+    onBackupDrive: () -> Unit,
+    onRestoreDrive: () -> Unit,
     onImportStatement: () -> Unit,
     stagedRows: List<StatementRow>,
     onClearStagedRows: () -> Unit,
@@ -446,11 +454,36 @@ private fun ImportContent(
     val selectedAccount = availableAccounts.firstOrNull { it.id == selectedAccountId }
     val currencyMatches = selectedAccount != null && stagedRows.all { it.currency.equals(selectedAccount.currency, true) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { SectionHeading("Bring data in", "IMPORT") }
+        item { SectionHeading("Google Drive", "CLOUD BACKUP") }
+        item {
+            ImportCard(
+                title = if (driveAccountEmail.isNullOrBlank()) "Connect Google Drive" else "Connected · ${driveAccountEmail}",
+                body = "Link your Google account for direct encrypted backups in OmniPocket's private app-data folder. Only this app's backup files are accessible.",
+                action = if (driveAccountEmail.isNullOrBlank()) "Connect Google account" else "Reconnect account",
+                onClick = onConnectDrive
+            )
+        }
+        item {
+            ImportCard(
+                title = "Back up to Drive",
+                body = "Encrypt this device's ledger and preferences with your backup passphrase, then upload directly to Google Drive. The newest ten snapshots are retained.",
+                action = "Encrypt & back up now",
+                onClick = onBackupDrive
+            )
+        }
+        item {
+            ImportCard(
+                title = "Restore from Drive",
+                body = "Download the newest cloud snapshot, unlock it with your passphrase and restore it to this device.",
+                action = "Find latest backup",
+                onClick = onRestoreDrive
+            )
+        }
+        item { SectionHeading("Local file backup", "PORTABLE") }
         item {
             ImportCard(
                 title = "Encrypted full backup",
-                body = "Export your ledger, saved beneficiaries, preferred SIM and service setup. Choose Google Drive in Android's save picker to store it in your own account. The same encrypted backup can be restored on web or Android.",
+                body = "Export your ledger, saved beneficiaries, preferred SIM and service setup to an encrypted portable JSON file. The same backup can be restored on web or Android.",
                 action = "Encrypt & save backup",
                 onClick = onExportBackup
             )

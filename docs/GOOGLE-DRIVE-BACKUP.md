@@ -18,3 +18,12 @@ New backups are client-side encrypted before upload. Older unencrypted OmniPocke
 The native Android **Import & sync → Encrypted full backup** action uses Android's system document picker. Select Google Drive as the destination to save a portable backup in the user's own Drive account. This is a user-initiated file save, not a background OAuth connection or automatic sync. The file uses the same interoperable PBKDF2-SHA-256 (310,000 iterations) and AES-256-GCM envelope as the web app, so it can be decrypted by either client with the same passphrase.
 
 The Android export includes the financial ledger plus DataStore preferences: saved beneficiaries, preferred SIM subscription, selected bank profiles, selected service purposes and selected mobile operators. Android import accepts the encrypted portable envelope, validates and restores the financial ledger, then restores those native preferences. The Android file picker can also select an encrypted backup stored in Google Drive. As with web backups, the passphrase is never persisted and cannot be recovered.
+
+
+## Direct Android Google Drive connection
+
+The Android app can connect directly to a Google account and upload/download encrypted snapshots in the private Drive `appDataFolder`; this is separate from the Android document-picker export above. It requests only the `drive.appdata` OAuth scope, keeps access tokens in memory for each operation, and retains the newest ten snapshots. This is manual, user-initiated backup/restore; it does not run a background schedule.
+
+Google Cloud setup for Android requires enabling the Drive API and creating an **Android OAuth client** for package `com.omnipocket.android` with the SHA-1 signing certificate fingerprint used by the installed APK. For a locally built debug APK, obtain the debug certificate fingerprint with `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`. Register that SHA-1 in the Android OAuth client. A release build needs its own release signing certificate and matching OAuth client. Google sign-in may require consent the first time the Drive scope is requested.
+
+The app does not request access to ordinary Drive files, does not store the access token or backup passphrase, and never uploads an unencrypted ledger. Automatic/background Android sync is not enabled; backups are triggered by the user from Import & sync.
