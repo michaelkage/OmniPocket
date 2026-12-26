@@ -201,3 +201,11 @@ assert(driveBackup.includes("omnipocket:state-persisted"), "automatic backups mu
 assert(!driveBackup.includes("localStorage.setItem(\"omnipocket.drive.accessToken\""), "OAuth access tokens must not be persisted");
 assert(fs.readFileSync("v1-completion.js", "utf8").includes("googleDriveBackupPanel"), "Settings must expose the Google Drive backup controls");
 assert(html.includes('src="google-drive-backup.js"'), "Google Drive backup module must be loaded");
+
+assert(driveBackup.includes("PBKDF2-SHA-256") && driveBackup.includes("PBKDF2_ITERATIONS=310000"), "Drive backups must derive encryption keys with PBKDF2-SHA-256");
+assert(driveBackup.includes('name:"AES-GCM",length:256'), "Drive backups must use AES-256-GCM");
+assert(driveBackup.includes("await encryptBackup(envelope,backupPassphrase())"), "Drive backup payloads must be encrypted before upload");
+assert(driveBackup.includes("await decryptBackup(downloaded,backupPassphrase())"), "encrypted Drive backups must be decrypted before restore");
+assert(driveBackup.includes('String($("googleDriveBackupPassphrase")?.value||"").length<PASSPHRASE_MIN'), "automatic backups must stop when the in-memory passphrase is unavailable");
+assert(!driveBackup.includes("localStorage.setItem(\"omnipocket.drive.passphrase\""), "backup passphrases must never be persisted");
+assert(fs.readFileSync("v1-completion.js", "utf8").includes('id="googleDriveBackupPassphrase"'), "Drive settings must expose a passphrase input");

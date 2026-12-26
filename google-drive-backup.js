@@ -13,6 +13,33 @@
   const connected=()=>localStorage.getItem("omnipocket.drive.connected")==="1";
   const lastAt=()=>Number(localStorage.getItem("omnipocket.drive.lastBackupAt")||0);
   const dateLabel=value=>value?new Date(value).toLocaleString():"Never";
+  const PASSPHRASE_MIN=12, PBKDF2_ITERATIONS=310000;
+  const bytesToBase64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  const base64ToBytes=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
+  function backupPassphrase(){
+    const value=String($("googleDriveBackupPassphrase")?.value||"");
+    if(value.length<PASSPHRASE_MIN)throw new Error("Set a backup passphrase of at least 12 characters. It is never saved by OmniPocket.");
+    return value;
+  }
+  async function encryptBackup(envelope,passphrase){
+    if(!crypto?.subtle)throw new Error("This browser does not support secure backup encryption.");
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:PBKDF2_ITERATIONS},material,{name:"AES-GCM",length:256},false,["encrypt"]);
+    const plaintext=new TextEncoder().encode(JSON.stringify(envelope));
+    const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,plaintext);
+    return {format:"omnipocket.drive-backup-encrypted",version:1,kdf:"PBKDF2-SHA-256",iterations:PBKDF2_ITERATIONS,cipher:"AES-256-GCM",salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(ciphertext),createdAt:envelope.createdAt};
+  }
+  async function decryptBackup(envelope,passphrase){
+    if(envelope?.format!=="omnipocket.drive-backup-encrypted")return envelope;
+    if(envelope.version!==1||envelope.kdf!=="PBKDF2-SHA-256"||envelope.cipher!=="AES-256-GCM"||!Number.isInteger(envelope.iterations)||envelope.iterations<200000||envelope.iterations>1000000)throw new Error("This encrypted backup uses an unsupported or unsafe format.");
+    try{
+      const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
+      const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:base64ToBytes(envelope.salt),iterations:envelope.iterations},material,{name:"AES-GCM",length:256},false,["decrypt"]);
+      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:base64ToBytes(envelope.iv)},key,base64ToBytes(envelope.ciphertext));
+      return JSON.parse(new TextDecoder().decode(plaintext));
+    }catch(error){throw new Error("Could not decrypt this backup. Check the passphrase; OmniPocket cannot recover a forgotten passphrase.");}
+  }
   const counts=data=>({accounts:data.accounts.length,transactions:data.transactions.length,goals:data.goals.length,recurringPayments:data.recurringPayments.length,budgets:data.budgets.length,snapshots:data.snapshots.length});
   function updateUi(){
     const input=$("googleDriveClientId");if(input&&!input.value)input.value=integration().googleDriveClientId||"";
@@ -121,7 +148,7 @@
     if(busy)return;busy=true;
     try{
       if(!token||tokenExpiresAt<=Date.now())await authorize();
-      const envelope=await downloadBackup(id),data=validateEnvelope(envelope),c=counts(data);
+      const downloaded=await downloadBackup(id);\n      const envelope=downloaded?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(downloaded,backupPassphrase()):downloaded;\n      const data=validateEnvelope(envelope),c=counts(data);
       const summary="Restore this OmniPocket backup?\n\n"+c.accounts+" accounts\n"+c.transactions+" transactions\n"+c.goals+" goals\n"+c.recurringPayments+" recurring schedules\n"+c.budgets+" budgets\n"+c.snapshots+" wealth snapshots\n\nThis replaces the current local ledger on this device. Export a current backup first if you may need it. Pending provider/outbox jobs are not restored, to prevent accidental duplicate financial actions.";
       if(!window.confirm(summary)){status("Restore cancelled.");return;}
       const migrated=migrateState(data);
@@ -132,7 +159,7 @@
     finally{busy=false;}
   }
   async function maybeAutomaticBackup(){
-    if(busy||!connected())return;
+    if(busy||!connected()||String($("googleDriveBackupPassphrase")?.value||"").length<PASSPHRASE_MIN)return;
     if(!token||tokenExpiresAt<=Date.now()){try{await authorize({silent:true});}catch{status("Google Drive authorization expired. Reconnect to resume automatic backups.",true);return;}}
     const schedule=integration().googleDriveAutoBackup||"daily";
     if(schedule==="off")return;
@@ -163,6 +190,6 @@
     setInterval(maybeAutomaticBackup,60000);
     if(connected())autoAuthorize();
   }
-  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,validateEnvelope};
+  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,validateEnvelope,encryptBackup,decryptBackup};
   window.addEventListener("omnipocket:ready",()=>setTimeout(install,0),{once:true});
 })();
