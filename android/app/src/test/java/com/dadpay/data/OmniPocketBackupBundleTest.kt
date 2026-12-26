@@ -5,6 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 
 class OmniPocketBackupBundleTest {
     private val ledger = """{"format":"omnipocket-backup","version":2,"data":{"settings":{"baseCurrency":"NGN"},"accounts":[],"transactions":[],"goals":[]}}"""
