@@ -145,7 +145,7 @@ fun NativeWealthScreen(
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.STATISTICS -> StatisticsScreen(preview)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
