@@ -15,6 +15,7 @@
   const dateLabel=value=>value?new Date(value).toLocaleString():"Never";
   const counts=data=>({accounts:data.accounts.length,transactions:data.transactions.length,goals:data.goals.length,recurringPayments:data.recurringPayments.length,budgets:data.budgets.length,snapshots:data.snapshots.length});
   function updateUi(){
+    const input=$("googleDriveClientId");if(input&&!input.value)input.value=integration().googleDriveClientId||"";
     const label=$("googleDriveConnectionState");if(label)label.textContent=token&&tokenExpiresAt>Date.now()?"Connected · session active":connected()?"Drive linked · reconnect to authorize this session":"Not connected";
     const last=$("googleDriveLastBackup");if(last)last.textContent="Last backup: "+dateLabel(lastAt());
     const schedule=$("googleDriveSchedule");if(schedule)schedule.value=integration().googleDriveAutoBackup||"daily";
@@ -162,5 +163,5 @@
     if(connected())autoAuthorize();
   }
   window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,validateEnvelope};
-  window.addEventListener("load",()=>setTimeout(install,0));
+  window.addEventListener("omnipocket:ready",()=>setTimeout(install,0),{once:true});
 })();

@@ -102,6 +102,7 @@ async function bootstrapStorage() {
     }
   }
   render();
+  window.dispatchEvent(new Event("omnipocket:ready"));
 }
 
 function migrateState(raw) {
