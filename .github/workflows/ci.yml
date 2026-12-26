@@ -16,7 +16,7 @@ jobs:
           node-version: 22
       - uses: denoland/setup-deno@v2
       - name: Edge Function type check
-        run: deno check supabase/functions/omni-actions/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/omni-actions/index.ts
       - name: JavaScript syntax
         run: |
           node --check omni-ai.js
