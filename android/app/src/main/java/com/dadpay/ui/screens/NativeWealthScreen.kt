@@ -596,8 +596,8 @@ private fun ImportContent(
             Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EEE8))) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Sync status", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DadPayCharcoal)
-                    Text("Local-first mode", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("Your native workspace is designed to work offline. Cloud sync is not connected in this build; no data is being uploaded in the background.", color = DadPayMuted, fontSize = 12.sp)
+                    Text("Local-first · Drive backup is opt-in", color = DadPayEmerald, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Your ledger stays on this device unless you connect Google Drive and choose a backup schedule. Background uploads run only on that schedule when network, battery and Google authorization allow; OmniPocket does not continuously sync the ledger.", color = DadPayMuted, fontSize = 12.sp)
                 }
             }
         }
