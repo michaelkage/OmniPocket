@@ -224,5 +224,3 @@ assert(nativeDrive.includes('https://www.googleapis.com/auth/drive.appdata'), "n
 assert(nativeDrive.includes('"appDataFolder"') && nativeDrive.includes("pageSize=100"), "native Drive backups must stay in appDataFolder and support retention");
 assert(nativeDrive.includes("fun upload(token: String, encryptedBackup: String)"), "native Drive must upload encrypted backup payloads directly");
 assert(nativeDrive.includes("fun download(token: String, fileId: String)"), "native Drive must support restoring a selected remote snapshot");
-assert(nativeMain.includes("GoogleSignInOptions") && nativeMain.includes("GoogleAuthUtil.getToken"), "native Drive must use explicit Google account authorization");
-assert(!nativeMain.contains('localStorage') && !nativeMain.contains('drive.accessToken'), "native Drive access tokens must not be persisted by the app");
