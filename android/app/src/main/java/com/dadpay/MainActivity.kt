@@ -407,7 +407,7 @@ private fun OmniPocketApp() {
                                         withContext(Dispatchers.IO) {
                                             val decrypted = OmniPocketBackupCrypto.decrypt(encrypted, passphrase)
                                             val ledger = OmniPocketBackupBundle.toNativeLedgerBackup(decrypted)
-                                            val prefs = OmniPocketBackupBundle.nativePreferences(decrypted)
+                                            val prefs = OmniPocketBackupBundle.nativePreferences(decrypted) ?: error("This Drive backup is missing native Android preferences.")
                                             repository.validateBackupData(prefs)
                                             val preview = OmniPocketBackupParser.parse(ledger)
                                             Triple(ledger, prefs, preview)
