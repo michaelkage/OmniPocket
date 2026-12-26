@@ -3,6 +3,9 @@ package com.dadpay.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.int
 
 class OmniPocketBackupCryptoTest {
     @Test
