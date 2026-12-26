@@ -106,4 +106,7 @@ assert.match(migration,/omni_action_claim_execution/);
 assert.ok(migration.includes("grant execute on function public.omni_action_approve_intent"));
 assert.match(migration,/recipient_ciphertext/);
 assert.match(config,/\[functions\.omni-actions\]\s+verify_jwt = false/);
+
+const triggerSecurityMigration=fs.readFileSync("supabase/migrations/20261226130000_restrict_rls_auto_enable.sql","utf8");
+assert.match(triggerSecurityMigration,/revoke execute on function public\\.rls_auto_enable\\(\\) from public, anon, authenticated/i);
 console.log("Omni AI action contract, server authorization, encryption and approval tests passed");
