@@ -11,3 +11,10 @@
 Backups contain the local financial domain state: settings, accounts, transactions, goals, recurring schedules, budgets, tombstones and wealth snapshots. The durable offline outbox is intentionally excluded: restoring old pending bank/provider operations could duplicate an external financial action. Connected bank/provider credentials and server-side payment intents are not exported by this local-state backup. Receipt image blobs that were never part of the domain state are not included.
 
 New backups are client-side encrypted before upload. Older unencrypted OmniPocket backups remain restorable for backward compatibility, but should be replaced with a newly encrypted backup. The newest ten OmniPocket Drive backups are retained. Disconnecting removes the local authorization marker and revokes the current access token where possible; it does not delete existing Drive backups. Users can delete app data through their Google Account's third-party app controls.
+
+
+## Native Android backup
+
+The native Android **Import & sync → Encrypted full backup** action uses Android's system document picker. Select Google Drive as the destination to save a portable backup in the user's own Drive account. This is a user-initiated file save, not a background OAuth connection or automatic sync. The file uses the same interoperable PBKDF2-SHA-256 (310,000 iterations) and AES-256-GCM envelope as the web app, so it can be decrypted by either client with the same passphrase.
+
+The Android export includes the financial ledger plus DataStore preferences: saved beneficiaries, preferred SIM subscription, selected bank profiles, selected service purposes and selected mobile operators. Android import accepts the encrypted portable envelope, validates and restores the financial ledger, then restores those native preferences. The Android file picker can also select an encrypted backup stored in Google Drive. As with web backups, the passphrase is never persisted and cannot be recovered.

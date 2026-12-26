@@ -40,10 +40,10 @@ The Android palette and type scale are derived from OmniPocket's own `theme.mjs`
 
 - A backup import currently creates an app-private working copy and renders its wealth snapshot. It is not yet a full Room database migration.
 - Statement import currently supports common CSV headers and one destination account per import. Bank-specific column mapping, multi-account split imports and stronger duplicate reconciliation remain future work.
-- Native cloud sync is not connected. The UI says so plainly; no background upload occurs.
+- Native cloud sync is not connected. Encrypted full backup export/import is available through Android’s system document picker; users may choose Google Drive as the file destination. This is manual file transfer, not background OAuth sync.
 - Native income and spending creation, transaction edit/delete, goal creation, monthly category budget creation, account creation, archive/restore, recurring schedules and recurring posting are implemented against the local JSON working copy. Goal and budget editing/deletion remain outstanding.
 - Statistics and historical charts are delivered. Cash-flow and category summaries are derived from effective dated transactions; historical net-worth charts use saved daily snapshots only. No illustrative or interpolated balances are plotted.
-- The native client still imports a backup into an app-private JSON working copy rather than migrating it into a versioned Room database. Transactional Room migration is the next major persistence milestone.
+- The native client still imports a backup into an app-private JSON working copy rather than migrating it into a versioned Room database. Transactional Room migration is the next major persistence milestone. The encrypted portable backup now includes Android DataStore preferences and saved beneficiaries.
 - DadPay USSD remains a user-mediated handoff. Dialer launch is not payment confirmation.
 
 ## Next implementation gates

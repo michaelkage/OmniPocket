@@ -16,6 +16,7 @@ class OmniPocketBackupBundleTest {
         val root = Json.parseToJsonElement(envelope).jsonObject
         assertEquals("omnipocket.drive-backup", root["format"]?.toString()?.trim('"'))
         assertEquals(prefs, OmniPocketBackupBundle.nativePreferences(envelope))
+        assertEquals("[]", root["data"]?.jsonObject?.get("deletedExternalTransactions")?.toString())
         val nativeLedger = Json.parseToJsonElement(OmniPocketBackupBundle.toNativeLedgerBackup(envelope)).jsonObject
         assertEquals("omnipocket-backup", nativeLedger["format"]?.toString()?.trim('"'))
         assertNull(OmniPocketBackupBundle.nativePreferences(OmniPocketBackupBundle.toNativeLedgerBackup(envelope)))

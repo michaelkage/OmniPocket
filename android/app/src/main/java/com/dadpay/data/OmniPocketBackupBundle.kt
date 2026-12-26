@@ -12,7 +12,14 @@ object OmniPocketBackupBundle {
     fun create(financeBackupJson: String, nativePreferences: JsonObject, createdAt: String = Instant.now().toString()): String {
         val root = Json.parseToJsonElement(financeBackupJson).jsonObject
         val sourceData = root["data"] as? JsonObject ?: error("The current financial backup is invalid.")
-        val combinedData = JsonObject(sourceData + ("native" to nativePreferences))
+        val portableData = sourceData.toMutableMap()
+        if (portableData["recurringPayments"] == null && portableData["recurringTransactions"] != null) {
+            portableData["recurringPayments"] = portableData.getValue("recurringTransactions")
+        }
+        if (portableData["deletedExternalTransactions"] == null) {
+            portableData["deletedExternalTransactions"] = kotlinx.serialization.json.JsonArray(emptyList())
+        }
+        val combinedData = JsonObject(portableData + ("native" to nativePreferences))
         return buildJsonObject {
             put("format", "omnipocket.drive-backup")
             put("version", 1)
@@ -27,7 +34,11 @@ object OmniPocketBackupBundle {
             "This is not a compatible OmniPocket cloud backup."
         }
         val data = root["data"] as? JsonObject ?: error("Backup data is missing.")
-        val ledgerData = JsonObject(data - "native")
+        val nativeCompatible = data.toMutableMap()
+        if (nativeCompatible["recurringTransactions"] == null && nativeCompatible["recurringPayments"] != null) {
+            nativeCompatible["recurringTransactions"] = nativeCompatible.getValue("recurringPayments")
+        }
+        val ledgerData = JsonObject(nativeCompatible - "native" - "recurringPayments")
         require(ledgerData["settings"] is JsonObject && ledgerData["accounts"] != null && ledgerData["transactions"] != null) {
             "Backup is missing core financial data."
         }
