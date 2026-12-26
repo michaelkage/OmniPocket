@@ -81,7 +81,7 @@ assert(build.includes("OMNIPOCKET_CONFIG"), "_build.js must define the runtime c
 const secretSetup = fs.readFileSync("scripts/configure-omni-action-secrets.sh", "utf8");
 assert(secretSetup.includes("supabase secrets set --project-ref"), "secret setup helper must target the selected Supabase project");
 assert(secretSetup.includes("openssl rand -base64 32") && secretSetup.includes("openssl rand -hex 32"), "secret setup helper must generate strong encryption and worker secrets");
-assert(secretSetup.includes("trap 'rm -f \\"$env_file\\"' EXIT"), "secret setup helper must remove its temporary secret file");
+assert(secretSetup.includes(String.raw`trap 'rm -f "$env_file"' EXIT`), "secret setup helper must remove its temporary secret file");
 assert(!secretSetup.includes('echo "$encryption_key"') && !secretSetup.includes('echo "$worker_token"'), "secret setup helper must not print generated secrets");
 assert(build.includes("https://cgdfrmdghosgtvvprmix.supabase.co"), "_build.js must default to the selected OmniPocket Supabase project");
 assert(build.includes("sb_publishable_zRqnU_2XUktpea1HcV-kZw_5yYYHVpW"), "_build.js must use the selected project's publishable key");
