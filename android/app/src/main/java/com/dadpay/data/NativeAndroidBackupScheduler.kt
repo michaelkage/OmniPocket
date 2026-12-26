@@ -90,7 +90,7 @@ object NativeAndroidBackupScheduler {
 
 /** Executes only with network and battery constraints; never restores or mutates the ledger. */
 class NativeGoogleDriveBackupWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result = try {
+    override suspend fun doWork(): Result {\n        return try {
         val passphrase = NativeBackupPassphraseVault.read(applicationContext) ?: return Result.failure()
         val account = GoogleSignIn.getLastSignedInAccount(applicationContext) ?: return Result.retry()
         val accountHandle = account.account ?: return Result.retry()
