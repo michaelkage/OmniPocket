@@ -1,0 +1,163 @@
+/* OmniPocket Google Drive backup — appDataFolder only; tokens are memory-only. */
+(() => {
+  "use strict";
+  const CLIENT_SCRIPT="https://accounts.google.com/gsi/client";
+  const DRIVE="https://www.googleapis.com/drive/v3";
+  const UPLOAD="https://www.googleapis.com/upload/drive/v3";
+  const SCOPE="https://www.googleapis.com/auth/drive.appdata";
+  const KEEP=10;
+  let token="",tokenExpiresAt=0,tokenClient=null,busy=false,scriptPromise=null;
+  const $=id=>document.getElementById(id);
+  const integration=()=>{state.settings.integrations=state.settings.integrations||{};return state.settings.integrations;};
+  const status=(message,error=false)=>{const el=$("googleDriveBackupStatus");if(el){el.textContent=message;el.dataset.tone=error?"warning":"neutral";}};
+  const connected=()=>localStorage.getItem("omnipocket.drive.connected")==="1";
+  const lastAt=()=>Number(localStorage.getItem("omnipocket.drive.lastBackupAt")||0);
+  const dateLabel=value=>value?new Date(value).toLocaleString():"Never";
+  const counts=data=>({accounts:data.accounts.length,transactions:data.transactions.length,goals:data.goals.length,recurringPayments:data.recurringPayments.length,budgets:data.budgets.length,snapshots:data.snapshots.length});
+  function updateUi(){
+    const label=$("googleDriveConnectionState");if(label)label.textContent=token&&tokenExpiresAt>Date.now()?"Connected · session active":connected()?"Drive linked · reconnect to authorize this session":"Not connected";
+    const last=$("googleDriveLastBackup");if(last)last.textContent="Last backup: "+dateLabel(lastAt());
+    const schedule=$("googleDriveSchedule");if(schedule)schedule.value=integration().googleDriveAutoBackup||"daily";
+  }
+  function loadScript(){
+    if(window.google?.accounts?.oauth2)return Promise.resolve();
+    if(scriptPromise)return scriptPromise;
+    scriptPromise=new Promise((resolve,reject)=>{
+      const s=document.createElement("script");s.src=CLIENT_SCRIPT;s.async=true;s.defer=true;
+      s.onload=()=>window.google?.accounts?.oauth2?resolve():reject(new Error("Google sign-in library did not initialize."));
+      s.onerror=()=>reject(new Error("Could not load Google sign-in. Check your connection."));
+      document.head.append(s);
+    });
+    return scriptPromise;
+  }
+  function clientId(){
+    const value=String($("googleDriveClientId")?.value||integration().googleDriveClientId||"").trim();
+    if(!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(value))throw new Error("Enter a valid Google OAuth Web client ID first.");
+    integration().googleDriveClientId=value;saveState();return value;
+  }
+  async function authorize({silent=false}={}){
+    await loadScript();
+    const id=clientId();
+    return new Promise((resolve,reject)=>{
+      try{
+        if(!tokenClient||tokenClient.__clientId!==id){
+          tokenClient=window.google.accounts.oauth2.initTokenClient({client_id:id,scope:SCOPE,include_granted_scopes:true,callback:response=>{
+            if(response.error){reject(new Error(response.error_description||response.error));return;}
+            token=response.access_token||"";tokenExpiresAt=Date.now()+(Number(response.expires_in)||3600)*1000;
+            if(!token){reject(new Error("Google did not return an access token."));return;}
+            localStorage.setItem("omnipocket.drive.connected","1");updateUi();resolve(token);
+          },error_callback:error=>reject(new Error(error?.message||"Google authorization was closed or blocked."))});
+          tokenClient.__clientId=id;
+        }
+        tokenClient.requestAccessToken({prompt:silent?"":"consent"});
+      }catch(error){reject(error);}
+    });
+  }
+  async function drive(path,options={}){
+    if(!token||tokenExpiresAt<=Date.now())throw new Error("Google Drive authorization expired. Reconnect Google Drive to continue.");
+    const response=await fetch(DRIVE+path,{...options,headers:{Authorization:"Bearer "+token,...(options.headers||{})}});
+    if(!response.ok){let message="Google Drive request failed ("+response.status+").";try{const body=await response.json();message=body.error?.message||message;}catch{}if(response.status===401){token="";tokenExpiresAt=0;}throw new Error(message);}
+    return response.status===204?null:response.json();
+  }
+  async function listBackups(){
+    const q=encodeURIComponent("trashed=false");
+    const result=await drive("/files?spaces=appDataFolder&q="+q+"&pageSize=100&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,size)");
+    return (result.files||[]).filter(file=>file.name?.startsWith("OmniPocket backup ")&&file.name.endsWith(".json"));
+  }
+  async function uploadBackup(){
+    if(busy)throw new Error("A Drive operation is already running.");
+    busy=true;
+    try{
+      const data=structuredClone(state);
+      const envelope={format:"omnipocket.drive-backup",version:1,createdAt:new Date().toISOString(),data};
+      const content=JSON.stringify(envelope);
+      const boundary="omnipocket_"+crypto.randomUUID().replaceAll("-","");
+      const metadata={name:"OmniPocket backup "+new Date().toISOString().replace(/[:.]/g,"-")+".json",mimeType:"application/json",parents:["appDataFolder"],description:"Private OmniPocket financial-data backup. Created by OmniPocket."};
+      const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+content+"\r\n--"+boundary+"--";
+      const response=await fetch(UPLOAD+"/files?uploadType=multipart&fields=id,name,modifiedTime",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"multipart/related; boundary="+boundary},body});
+      if(!response.ok){const e=await response.json().catch(()=>({}));throw new Error(e.error?.message||"Could not upload the OmniPocket backup ("+response.status+").");}
+      const created=await response.json();
+      localStorage.setItem("omnipocket.drive.lastBackupAt",String(Date.now()));
+      const backups=await listBackups();
+      for(const old of backups.slice(KEEP)){await drive("/files/"+encodeURIComponent(old.id),{method:"DELETE"});}
+      updateUi();status("Backup saved to your Google Drive. "+data.transactions.length+" transactions and "+data.accounts.length+" accounts included.");
+      return created;
+    }finally{busy=false;}
+  }
+  async function connect(){
+    try{status("Connecting to Google Drive…");await authorize();await uploadBackup();}
+    catch(error){status(error.message,true);}
+  }
+  async function backupNow(){
+    try{if(!token||tokenExpiresAt<=Date.now())await authorize();status("Preparing your private backup…");await uploadBackup();}
+    catch(error){status(error.message,true);}
+  }
+  async function downloadBackup(fileId){
+    const response=await fetch(DRIVE+"/files/"+encodeURIComponent(fileId)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
+    if(!response.ok)throw new Error("Could not download this backup ("+response.status+").");
+    return response.json();
+  }
+  function validateEnvelope(envelope){
+    const data=envelope?.format==="omnipocket.drive-backup"?envelope.data:envelope;
+    const arrays=["accounts","transactions","goals","recurringPayments","budgets","snapshots"];
+    if(!data||typeof data!=="object"||!data.settings||typeof data.settings!=="object")throw new Error("This file is not a valid OmniPocket backup.");
+    for(const key of arrays)if(!Array.isArray(data[key]))throw new Error("Backup is missing the "+key+" data collection.");
+    if(data.accounts.length>10000||data.transactions.length>1000000)throw new Error("Backup exceeds safe restore limits.");
+    return data;
+  }
+  async function renderBackups(){
+    const select=$("googleDriveRestorePoint");if(!select)return;
+    try{
+      const files=await listBackups();select.replaceChildren(new Option(files.length?"Choose a restore point…":"No Drive backups found",""));
+      for(const file of files)select.add(new Option(file.name+" · "+dateLabel(file.modifiedTime),file.id));
+      status(files.length?files.length+" Drive backup(s) available. The newest 10 are retained.":"No OmniPocket backups found in this Google Drive app folder.");
+    }catch(error){status(error.message,true);}
+  }
+  async function restoreSelected(){
+    const id=$("googleDriveRestorePoint")?.value;if(!id){status("Choose a backup to restore.",true);return;}
+    if(busy)return;busy=true;
+    try{
+      const envelope=await downloadBackup(id),data=validateEnvelope(envelope),c=counts(data);
+      const summary="Restore this OmniPocket backup?\n\n"+c.accounts+" accounts\n"+c.transactions+" transactions\n"+c.goals+" goals\n"+c.recurringPayments+" recurring schedules\n"+c.budgets+" budgets\n"+c.snapshots+" wealth snapshots\n\nThis replaces the current local ledger on this device. Export a current backup first if you may need it. Pending provider/outbox jobs are not restored, to prevent accidental duplicate financial actions.";
+      if(!window.confirm(summary)){status("Restore cancelled.");return;}
+      const migrated=migrateState(data);
+      await storage.save(migrated);
+      state=migrated;render();status("Backup restored locally. Reloading OmniPocket…");
+      setTimeout(()=>location.reload(),400);
+    }catch(error){status(error.message||"Restore failed.",true);}
+    finally{busy=false;}
+  }
+  async function maybeAutomaticBackup(){
+    if(busy||!connected()||!token||tokenExpiresAt<=Date.now())return;
+    const schedule=integration().googleDriveAutoBackup||"daily";
+    if(schedule==="off")return;
+    const interval=schedule==="weekly"?7*86400000:86400000;
+    if(Date.now()-lastAt()<interval)return;
+    try{status("Automatic backup due…");await uploadBackup();}catch(error){status("Automatic backup needs attention: "+error.message,true);}
+  }
+  async function autoAuthorize(){
+    if(!connected()||!integration().googleDriveClientId)return;
+    try{await authorize({silent:true});await maybeAutomaticBackup();}
+    catch{updateUi();status("Google Drive is linked, but this session needs your authorization. Select Reconnect to resume automatic backups.",true);}
+  }
+  function install(){
+    const section=$("googleDriveBackupPanel");if(!section)return;
+    $("googleDriveConnect")?.addEventListener("click",connect);
+    $("googleDriveReconnect")?.addEventListener("click",async()=>{try{await authorize();status("Google Drive reconnected.");await renderBackups();await maybeAutomaticBackup();}catch(e){status(e.message,true);}});
+    $("googleDriveBackupNow")?.addEventListener("click",backupNow);
+    $("googleDriveRefresh")?.addEventListener("click",renderBackups);
+    $("googleDriveRestore")?.addEventListener("click",restoreSelected);
+    $("googleDriveClientId")?.addEventListener("change",()=>{integration().googleDriveClientId=$("googleDriveClientId").value.trim();saveState();token="";tokenClient=null;});
+    $("googleDriveSchedule")?.addEventListener("change",()=>{integration().googleDriveAutoBackup=$("googleDriveSchedule").value;saveState();status("Automatic backup schedule saved.");});
+    $("googleDriveDisconnect")?.addEventListener("click",()=>{
+      if(token)window.google?.accounts?.oauth2?.revoke(token,()=>{});
+      token="";tokenExpiresAt=0;tokenClient=null;localStorage.removeItem("omnipocket.drive.connected");status("Google Drive disconnected from this browser. Existing Drive backups were not deleted.");updateUi();
+    });
+    updateUi();
+    window.addEventListener("omnipocket:state-persisted",maybeAutomaticBackup);
+    setInterval(maybeAutomaticBackup,60000);
+    if(connected())autoAuthorize();
+  }
+  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,validateEnvelope};
+  window.addEventListener("load",()=>setTimeout(install,0));
+})();

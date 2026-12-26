@@ -189,3 +189,15 @@ assert(androidMobile.includes("CarrierDataBalance.DATA_PLAN_CODE") && androidMob
 for (const code of ['"*310#"', '"*311#"', '"*312#"', '"*321#"', '"*323#"']) assert(carrierCodes.includes(code), "NCC mobile code missing: " + code);
 for (const action of ["airtime-recharge","check-airtime-balance","check-data-balance","share-mobile","gtbank-buy-data"]) assert(html.includes('data-service-action="' + action + '"'), "mobile service action missing: " + action);
 assert(app.includes('launchUssd("*312#")') && app.includes('launchUssd("*311#")'), "web mobile service actions must use harmonised NCC codes");
+
+
+const driveBackup = fs.readFileSync("google-drive-backup.js", "utf8");
+assert(driveBackup.includes("https://www.googleapis.com/auth/drive.appdata"), "Drive backups must request only the appDataFolder scope");
+assert(driveBackup.includes('parents:["appDataFolder"]'), "Drive backups must be isolated to the appDataFolder");
+assert(driveBackup.includes("KEEP=10"), "Drive backup retention must be bounded");
+assert(driveBackup.includes("pending provider/outbox jobs are not restored"), "restore must not replay pending financial operations");
+assert(driveBackup.includes("omnipocket.drive.lastBackupAt"), "Drive backup must track the last successful backup");
+assert(driveBackup.includes("omnipocket:state-persisted"), "automatic backups must react to persisted local state");
+assert(!driveBackup.includes("localStorage.setItem(\"omnipocket.drive.accessToken\""), "OAuth access tokens must not be persisted");
+assert(v1Completion.includes("googleDriveBackupPanel"), "Settings must expose the Google Drive backup controls");
+assert(indexHtml.includes('src="google-drive-backup.js"'), "Google Drive backup module must be loaded");

@@ -308,6 +308,7 @@ function flushPersistence() {
     if (persistenceReady) {
       try {
         await storage.save(snapshot);
+        window.dispatchEvent(new CustomEvent("omnipocket:state-persisted", { detail: { revision } }));
         return;
       } catch (error) {
         if (error?.code === "OMNI_CONFLICT") {
@@ -323,6 +324,7 @@ function flushPersistence() {
     // unavailable. It is never written during healthy IndexedDB operation.
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, __omnipocketFallback: true }));
+      window.dispatchEvent(new CustomEvent("omnipocket:state-persisted", { detail: { revision, fallback: true } }));
     } catch (error) {
       console.warn("Could not persist OmniPocket state to local storage.", error);
     }

@@ -2405,3 +2405,23 @@ body{background:var(--md-sys-color-background)}
 .omni-action-audit-row{display:grid;gap:4px;padding:9px 11px;border:1px solid var(--md-sys-color-outline);border-radius:10px;background:var(--md-sys-color-surface)}
 .omni-action-audit-row strong{font-size:12px;text-transform:capitalize}
 .omni-action-audit-row small{font-size:11px;line-height:1.45;color:var(--md-sys-color-on-surface-variant);overflow-wrap:anywhere}
+
+
+/* Google Drive backup workspace */
+.google-drive-backup-panel{padding:20px;margin:18px 0;display:grid;gap:14px}
+.google-drive-head,.google-drive-meta,.google-drive-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.google-drive-head h2{margin:5px 0;font-size:20px}
+.google-drive-icon{font-size:30px;color:var(--md-sys-color-primary)}
+.google-drive-state{font-size:13px;font-weight:750;color:var(--md-sys-color-primary)}
+.google-drive-backup-panel label{display:grid;gap:7px;font-size:13px}
+.google-drive-backup-panel input,.google-drive-backup-panel select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--md-sys-color-outline);border-radius:12px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
+.google-drive-backup-panel button{border:1px solid var(--md-sys-color-outline);border-radius:12px;padding:10px 14px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
+.google-drive-backup-panel button.primary{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary);border-color:transparent}
+.google-drive-meta{padding:12px 0;border-top:1px solid var(--md-sys-color-outline);border-bottom:1px solid var(--md-sys-color-outline);font-size:12px;color:var(--md-sys-color-on-surface-variant)}
+.google-drive-meta label{display:flex;align-items:center;gap:8px}
+.google-drive-meta select{width:auto}
+.google-drive-restore{display:grid;gap:10px}
+.google-drive-restore p{margin:4px 0}
+.google-drive-status{font-size:12px;color:var(--md-sys-color-on-surface-variant);margin:0}
+.google-drive-status[data-tone="warning"]{color:var(--md-sys-color-error)}
+@media(max-width:600px){.google-drive-actions>*{flex:1 1 140px}.google-drive-restore .google-drive-actions select{flex-basis:100%}}
