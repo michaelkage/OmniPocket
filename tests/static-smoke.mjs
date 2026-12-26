@@ -3,7 +3,7 @@ import fs from "node:fs";
 
 const files = [
   "index.html", "styles.css", "sw.js", "manifest.webmanifest", "favicon.svg", "_build.js",
-  "app.js", "omni-ai.js", "omni-action-contract.js", "omni-action-center.js", "management-ui.js", "domain.js", "storage.js", "bus.js", "bank-core.js", "architecture.js",
+  "app.js", "google-drive-backup.js", "omni-ai.js", "omni-action-contract.js", "omni-action-center.js", "management-ui.js", "domain.js", "storage.js", "bus.js", "bank-core.js", "architecture.js",
   "diagnostics.js", "v1-completion.js", "production-hardening.js", "financial-services.js",
   "supabase-client.js", "service-checkout.js",
   "bank-connection.js",
@@ -195,9 +195,9 @@ const driveBackup = fs.readFileSync("google-drive-backup.js", "utf8");
 assert(driveBackup.includes("https://www.googleapis.com/auth/drive.appdata"), "Drive backups must request only the appDataFolder scope");
 assert(driveBackup.includes('parents:["appDataFolder"]'), "Drive backups must be isolated to the appDataFolder");
 assert(driveBackup.includes("KEEP=10"), "Drive backup retention must be bounded");
-assert(driveBackup.includes("pending provider/outbox jobs are not restored"), "restore must not replay pending financial operations");
+assert(driveBackup.includes("not restored, to prevent accidental duplicate financial actions"), "restore must not replay pending financial operations");
 assert(driveBackup.includes("omnipocket.drive.lastBackupAt"), "Drive backup must track the last successful backup");
 assert(driveBackup.includes("omnipocket:state-persisted"), "automatic backups must react to persisted local state");
 assert(!driveBackup.includes("localStorage.setItem(\"omnipocket.drive.accessToken\""), "OAuth access tokens must not be persisted");
-assert(v1Completion.includes("googleDriveBackupPanel"), "Settings must expose the Google Drive backup controls");
-assert(indexHtml.includes('src="google-drive-backup.js"'), "Google Drive backup module must be loaded");
+assert(fs.readFileSync("v1-completion.js", "utf8").includes("googleDriveBackupPanel"), "Settings must expose the Google Drive backup controls");
+assert(html.includes('src="google-drive-backup.js"'), "Google Drive backup module must be loaded");
