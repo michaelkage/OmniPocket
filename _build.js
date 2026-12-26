@@ -1,7 +1,7 @@
-/* OmniPocket runtime config. Overwritten wholesale by pages.yml on deploy. */
+/* OmniPocket runtime config. GitHub Pages writes the same project config at deploy time. */
 window.OMNIPOCKET_BUILD = window.OMNIPOCKET_BUILD || "dev";
 window.OMNIPOCKET_CONFIG = window.OMNIPOCKET_CONFIG || {
-  supabaseUrl: "https://areyxlydzqzlzmgzavpi.supabase.co",
-  supabasePublishableKey: "sb_publishable_42LrA4xX648SI82QJXiYzw_r1kj2Igl",
-  monoPublicKey: "test_pk_unpiyf03jxftgqgi9386",
+  supabaseUrl: "https://cgdfrmdghosgtvvprmix.supabase.co",
+  supabasePublishableKey: "sb_publishable_zRqnU_2XUktpea1HcV-kZw_5yYYHVpW",
+  monoPublicKey: "",
 };
