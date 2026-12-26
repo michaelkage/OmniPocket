@@ -16,8 +16,8 @@ object OmniPocketBackupBundle {
         if (portableData["recurringPayments"] == null && portableData["recurringTransactions"] != null) {
             portableData["recurringPayments"] = portableData.getValue("recurringTransactions")
         }
-        if (portableData["deletedExternalTransactions"] == null) {
-            portableData["deletedExternalTransactions"] = kotlinx.serialization.json.JsonArray(emptyList())
+        listOf("accounts", "transactions", "goals", "recurringPayments", "budgets", "snapshots", "deletedExternalTransactions").forEach { key ->
+            if (portableData[key] == null) portableData[key] = kotlinx.serialization.json.JsonArray(emptyList())
         }
         val combinedData = JsonObject(portableData + ("native" to nativePreferences))
         return buildJsonObject {

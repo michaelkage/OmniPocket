@@ -100,7 +100,7 @@ private fun OmniPocketApp() {
     }
 
     suspend fun importBackupContent(raw: String, passphrase: String?): String {
-        val decrypted = if (raw.contains("\"format\":\"omnipocket.drive-backup-encrypted\"")) {
+        val decrypted = if (runCatching { Json.parseToJsonElement(raw).jsonObject["format"]?.jsonPrimitive?.content == "omnipocket.drive-backup-encrypted" }.getOrDefault(false)) {
             OmniPocketBackupCrypto.decrypt(raw, passphrase.orEmpty())
         } else raw
         val format = runCatching { Json.parseToJsonElement(decrypted).jsonObject["format"]?.jsonPrimitive?.content }.getOrNull()
@@ -140,7 +140,7 @@ private fun OmniPocketApp() {
                 }
             }
             read.onSuccess { raw ->
-                val encrypted = raw.contains("\"format\":\"omnipocket.drive-backup-encrypted\"")
+                val encrypted = runCatching { Json.parseToJsonElement(raw).jsonObject["format"]?.jsonPrimitive?.content == "omnipocket.drive-backup-encrypted" }.getOrDefault(false)
                 val proceed: (String?) -> Unit = { passphrase ->
                     scope.launch {
                         val result = runCatching { importBackupContent(raw, passphrase) }
