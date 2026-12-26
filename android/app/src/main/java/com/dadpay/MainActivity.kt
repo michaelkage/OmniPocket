@@ -106,7 +106,6 @@ private fun OmniPocketApp() {
         val format = runCatching { Json.parseToJsonElement(decrypted).jsonObject["format"]?.jsonPrimitive?.content }.getOrNull()
         val nativePreferences = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.nativePreferences(decrypted) else null
         val ledgerBackup = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.toNativeLedgerBackup(decrypted) else decrypted
-        nativePreferences?.let { repository.validateBackupData(it) }
         withContext(Dispatchers.IO) {
             OmniPocketBackupParser.parse(ledgerBackup)
             wealthRepository.saveBackupAndSync(ledgerBackup)

@@ -216,3 +216,13 @@ const nativeImportFlow = fs.readFileSync("android/app/src/main/java/com/dadpay/M
 assert(nativePreferencesRepo.includes("fun validateBackupData(snapshot: JsonObject)"), "Android backup restore must pre-validate native preferences");
 assert(nativePreferencesRepo.includes("The backup contains invalid saved beneficiaries."), "Android backup restore must reject malformed beneficiary data");
 assert(nativeImportFlow.indexOf("repository.validateBackupData(nativePreferences)") < nativeImportFlow.indexOf("wealthRepository.saveBackupAndSync(ledgerBackup)"), "native preference validation must happen before replacing the Android ledger");
+
+
+const nativeDrive = fs.readFileSync("android/app/src/main/java/com/dadpay/data/NativeGoogleDriveBackup.kt", "utf8");
+const nativeMain = fs.readFileSync("android/app/src/main/java/com/dadpay/MainActivity.kt", "utf8");
+assert(nativeDrive.includes('https://www.googleapis.com/auth/drive.appdata'), "native Drive integration must use the private appDataFolder scope");
+assert(nativeDrive.includes('"appDataFolder"') && nativeDrive.includes("pageSize=100"), "native Drive backups must stay in appDataFolder and support retention");
+assert(nativeDrive.includes("fun upload(token: String, encryptedBackup: String)"), "native Drive must upload encrypted backup payloads directly");
+assert(nativeDrive.includes("fun download(token: String, fileId: String)"), "native Drive must support restoring a selected remote snapshot");
+assert(nativeMain.includes("GoogleSignInOptions") && nativeMain.includes("GoogleAuthUtil.getToken"), "native Drive must use explicit Google account authorization");
+assert(!nativeMain.contains('localStorage') && !nativeMain.contains('drive.accessToken'), "native Drive access tokens must not be persisted by the app");
