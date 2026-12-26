@@ -224,3 +224,13 @@ assert(nativeDrive.includes('https://www.googleapis.com/auth/drive.appdata'), "n
 assert(nativeDrive.includes('"appDataFolder"') && nativeDrive.includes("pageSize=100"), "native Drive backups must stay in appDataFolder and support retention");
 assert(nativeDrive.includes("fun upload(token: String, encryptedBackup: String)"), "native Drive must upload encrypted backup payloads directly");
 assert(nativeDrive.includes("fun download(token: String, fileId: String)"), "native Drive must support restoring a selected remote snapshot");
+
+const androidDriveScheduler = readFileSync(resolve(root, "android/app/src/main/java/com/dadpay/data/NativeAndroidBackupScheduler.kt"), "utf8");
+assert.match(androidDriveScheduler, /AndroidKeyStore/);
+assert.match(androidDriveScheduler, /AES\/GCM\/NoPadding/);
+assert.match(androidDriveScheduler, /ExistingPeriodicWorkPolicy\.UPDATE/);
+assert.match(androidDriveScheduler, /NetworkType\.CONNECTED/);
+assert.match(androidDriveScheduler, /setRequiresBatteryNotLow\(true\)/);
+assert.match(androidDriveScheduler, /NativeGoogleDriveBackup\.upload/);
+assert.match(androidDriveScheduler, /NativeBackupPassphraseVault\.read/);
+assert.match(androidDriveScheduler, /cancelUniqueWork/);

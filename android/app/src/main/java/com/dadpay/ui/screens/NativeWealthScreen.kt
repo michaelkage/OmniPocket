@@ -48,6 +48,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
 import com.dadpay.data.OmniPocketBackupPreview
+import com.dadpay.data.NativeDriveBackupFile
 import com.dadpay.data.AccountBalancePreview
 import com.dadpay.data.TransactionPreview
 import com.dadpay.data.StatementRow
@@ -84,6 +85,12 @@ fun NativeWealthScreen(
     onConnectDrive: () -> Unit,
     onBackupDrive: () -> Unit,
     onRestoreDrive: () -> Unit,
+    driveBackups: List<NativeDriveBackupFile>,
+    onRefreshDriveBackups: () -> Unit,
+    onRestoreDriveBackup: (String) -> Unit,
+    onDisconnectDrive: () -> Unit,
+    driveBackupCadence: String,
+    onScheduleDriveBackup: (String) -> Unit,
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
@@ -145,7 +152,7 @@ fun NativeWealthScreen(
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.STATISTICS -> StatisticsScreen(preview)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, onScheduleDriveBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
@@ -441,6 +448,12 @@ private fun ImportContent(
     onConnectDrive: () -> Unit,
     onBackupDrive: () -> Unit,
     onRestoreDrive: () -> Unit,
+    driveBackups: List<NativeDriveBackupFile>,
+    onRefreshDriveBackups: () -> Unit,
+    onRestoreDriveBackup: (String) -> Unit,
+    onDisconnectDrive: () -> Unit,
+    driveBackupCadence: String,
+    onScheduleDriveBackup: (String) -> Unit,
     onImportStatement: () -> Unit,
     stagedRows: List<StatementRow>,
     onClearStagedRows: () -> Unit,
@@ -474,10 +487,36 @@ private fun ImportContent(
         item {
             ImportCard(
                 title = "Restore from Drive",
-                body = "Download the newest cloud snapshot, unlock it with your passphrase and restore it to this device.",
-                action = "Find latest backup",
-                onClick = onRestoreDrive
+                body = "Choose a dated restore point. OmniPocket previews its contents and asks you to confirm before replacing this device's ledger.",
+                action = "Refresh backup history",
+                onClick = onRefreshDriveBackups
             )
+        }
+        items(driveBackups, key = { it.id }) { file ->
+            ImportCard(
+                title = file.name,
+                body = "Saved ${file.createdTime.ifBlank { "date unavailable" }} · encrypted snapshot",
+                action = "Preview & restore",
+                onClick = { onRestoreDriveBackup(file.id) }
+            )
+        }
+        item {
+            ImportCard(
+                title = "Automatic Android backups",
+                body = if (driveBackupCadence == "off") "Off. Choose a schedule to back up when the device has a network connection and battery is not low. Android protects the saved passphrase with its Keystore." else "Currently ${driveBackupCadence}. WorkManager runs with network and battery constraints; reconnect if authorization needs attention.",
+                action = if (driveBackupCadence == "off") "Set daily schedule" else "Change / disable schedule",
+                onClick = { onScheduleDriveBackup(if (driveBackupCadence == "off") "daily" else "choose") }
+            )
+        }
+        if (!driveAccountEmail.isNullOrBlank()) {
+            item {
+                ImportCard(
+                    title = "Disconnect Google Drive",
+                    body = "Sign out on this device, clear scheduled backup credentials and cancel background work. Existing cloud snapshots remain in Drive.",
+                    action = "Disconnect account",
+                    onClick = onDisconnectDrive
+                )
+            }
         }
         item { SectionHeading("Local file backup", "PORTABLE") }
         item {

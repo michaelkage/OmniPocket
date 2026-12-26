@@ -37,6 +37,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import com.dadpay.data.NativeGoogleDriveBackup
+import com.dadpay.data.NativeDriveBackupFile
+import com.dadpay.data.NativeAndroidBackupScheduler
+import com.dadpay.data.NativeBackupPassphraseVault
 import com.dadpay.data.PreferencesRepository
 import com.dadpay.data.OmniPocketBackupBundle
 import com.dadpay.data.OmniPocketBackupCrypto
@@ -92,6 +95,8 @@ private fun OmniPocketApp() {
     var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
     var pendingBackupExport by remember { mutableStateOf<String?>(null) }
     var driveAccount by remember { mutableStateOf<GoogleSignInAccount?>(null) }
+    var driveBackups by remember { mutableStateOf<List<NativeDriveBackupFile>>(emptyList()) }
+    var driveBackupCadence by remember { mutableStateOf(NativeAndroidBackupScheduler.cadence(context)) }
     val driveScope = remember { Scope(NativeGoogleDriveBackup.APP_DATA_SCOPE) }
     val driveSignInClient = remember {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -104,6 +109,11 @@ private fun OmniPocketApp() {
                 .onSuccess { account ->
                     driveAccount = account
                     Toast.makeText(context, "Google Drive connected: ${account.email ?: "Google account"}.", Toast.LENGTH_LONG).show()
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { val token = GoogleAuthUtil.getToken(context, account.account ?: error("Google account details are unavailable."), "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}"); NativeGoogleDriveBackup.list(token) } }
+                            .onSuccess { driveBackups = it }
+                            .onFailure { Toast.makeText(context, "Drive connected, but history could not load. Reconnect if authorization expired.", Toast.LENGTH_LONG).show() }
+                    }
                 }.onFailure { error ->
                     Toast.makeText(context, error.message ?: "Google sign-in was not completed.", Toast.LENGTH_LONG).show()
                 }
@@ -122,7 +132,7 @@ private fun OmniPocketApp() {
         }
         AlertDialog.Builder(context)
             .setTitle(title)
-            .setMessage("This passphrase encrypts the backup on your device. OmniPocket never saves it. You must remember it to restore your data.")
+            .setMessage("This passphrase encrypts the backup on your device. It is never saved as plaintext. If you enable automatic Android backups, it is wrapped by a non-exportable Android Keystore key on this device. You still need it to restore data elsewhere.")
             .setView(field)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ -> onSubmit(field.text.toString()) }
@@ -327,6 +337,130 @@ private fun OmniPocketApp() {
                             }.onFailure { error ->
                                 Toast.makeText(context, error.message ?: "Google Drive backup failed.", Toast.LENGTH_LONG).show()
                             }
+                        }
+                    }
+                },
+                driveBackups = driveBackups,
+                onRefreshDriveBackups = {
+                    val account = driveAccount
+                    if (account == null) driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                    else scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val token = GoogleAuthUtil.getToken(context, account.account ?: error("Reconnect Google Drive."), "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}")
+                                NativeGoogleDriveBackup.list(token)
+                            }
+                        }
+                        result.onSuccess { driveBackups = it }
+                            .onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not refresh Drive history. Reconnect Google Drive.", Toast.LENGTH_LONG).show()
+                                if (error is com.google.android.gms.auth.UserRecoverableAuthException) driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                            }
+                    }
+                },
+                onRestoreDriveBackup = { fileId ->
+                    val account = driveAccount
+                    if (account == null) driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                    else scope.launch {
+                        val downloaded = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val token = GoogleAuthUtil.getToken(context, account.account ?: error("Reconnect Google Drive."), "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}")
+                                NativeGoogleDriveBackup.download(token, fileId)
+                            }
+                        }
+                        downloaded.onSuccess { encrypted ->
+                            requestBackupPassphrase("Unlock selected Drive backup") { passphrase ->
+                                scope.launch {
+                                    val staged = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val decrypted = OmniPocketBackupCrypto.decrypt(encrypted, passphrase)
+                                            val ledger = OmniPocketBackupBundle.toNativeLedgerBackup(decrypted)
+                                            val prefs = OmniPocketBackupBundle.nativePreferences(decrypted)
+                                            repository.validateBackupData(prefs)
+                                            val preview = OmniPocketBackupParser.parse(ledger)
+                                            Triple(ledger, prefs, preview)
+                                        }
+                                    }
+                                    staged.onSuccess { (ledger, prefs, preview) ->
+                                        AlertDialog.Builder(context)
+                                            .setTitle("Review restore before replacing data")
+                                            .setMessage(
+                                                "This replaces the current Android ledger and saved setup with the selected Drive snapshot.\n\n" +
+                                                    "Accounts: ${preview.accountBalances.size}\n" +
+                                                    "Transactions: ${preview.transactions.size}\n" +
+                                                    "Goals: ${preview.goalProgress.size}\n" +
+                                                    "Budgets: ${preview.budgets.size}\n" +
+                                                    "Recurring items: ${preview.recurringItems.size}\n" +
+                                                    "Currencies: ${preview.currencies.joinToString(", ")}\n\n" +
+                                                    "Your existing local data will be replaced. Cancel now to keep it."
+                                            )
+                                            .setNegativeButton("Keep current data", null)
+                                            .setPositiveButton("Replace & restore") { _, _ ->
+                                                scope.launch {
+                                                    val restored = runCatching {
+                                                        withContext(Dispatchers.IO) { wealthRepository.saveBackupAndSync(ledger) }
+                                                        repository.restoreBackupData(prefs)
+                                                        ledger
+                                                    }
+                                                    restored.onSuccess { saved ->
+                                                        backupRaw = saved
+                                                        Toast.makeText(context, "Selected Google Drive snapshot restored.", Toast.LENGTH_LONG).show()
+                                                    }.onFailure { error ->
+                                                        Toast.makeText(context, error.message ?: "Restore failed; local data was preserved where possible.", Toast.LENGTH_LONG).show()
+                                                    }
+                                                }
+                                            }.show()
+                                    }.onFailure { error ->
+                                        Toast.makeText(context, error.message ?: "This Drive backup could not be validated.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not download this backup.", Toast.LENGTH_LONG).show()
+                            if (error is com.google.android.gms.auth.UserRecoverableAuthException) driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                        }
+                    }
+                },
+                onDisconnectDrive = {
+                    NativeAndroidBackupScheduler.disable(context)
+                    driveBackupCadence = "off"
+                    driveBackups = emptyList()
+                    driveAccount = null
+                    driveSignInClient.revokeAccess().addOnCompleteListener {
+                        driveSignInClient.signOut()
+                        Toast.makeText(context, "Google Drive disconnected. Cloud backups were not deleted.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                driveBackupCadence = driveBackupCadence,
+                onScheduleDriveBackup = { requested ->
+                    if (driveAccount == null) {
+                        driveSignInLauncher.launch(driveSignInClient.signInIntent)
+                        Toast.makeText(context, "Connect Google Drive before scheduling automatic backups.", Toast.LENGTH_LONG).show()
+                    } else if (requested == "choose") {
+                        AlertDialog.Builder(context)
+                            .setTitle("Automatic backup schedule")
+                            .setItems(arrayOf("Daily", "Weekly", "Turn off")) { _, choice ->
+                                if (choice == 2) {
+                                    NativeAndroidBackupScheduler.disable(context)
+                                    driveBackupCadence = "off"
+                                } else {
+                                    val cadence = if (choice == 0) "daily" else "weekly"
+                                    requestBackupPassphrase("Protect scheduled backup passphrase") { passphrase ->
+                                        runCatching {
+                                            NativeBackupPassphraseVault.save(context, passphrase)
+                                            NativeAndroidBackupScheduler.schedule(context, cadence)
+                                        }.onSuccess { driveBackupCadence = cadence }
+                                            .onFailure { error -> Toast.makeText(context, error.message ?: "Could not schedule backups.", Toast.LENGTH_LONG).show() }
+                                    }
+                                }
+                            }.show()
+                    } else {
+                        requestBackupPassphrase("Protect scheduled backup passphrase") { passphrase ->
+                            runCatching {
+                                NativeBackupPassphraseVault.save(context, passphrase)
+                                NativeAndroidBackupScheduler.schedule(context, "daily")
+                            }.onSuccess { driveBackupCadence = "daily"; Toast.makeText(context, "Daily encrypted Drive backups scheduled.", Toast.LENGTH_LONG).show() }
+                                .onFailure { error -> Toast.makeText(context, error.message ?: "Could not schedule backups.", Toast.LENGTH_LONG).show() }
                         }
                     }
                 },
