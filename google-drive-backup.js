@@ -14,7 +14,7 @@
   const lastAt=()=>Number(localStorage.getItem("omnipocket.drive.lastBackupAt")||0);
   const dateLabel=value=>value?new Date(value).toLocaleString():"Never";
   const PASSPHRASE_MIN=12, PBKDF2_ITERATIONS=310000;
-  const bytesToBase64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  const bytesToBase64=bytes=>{const data=new Uint8Array(bytes);let binary="";for(let offset=0;offset<data.length;offset+=0x8000)binary+=String.fromCharCode(...data.subarray(offset,Math.min(offset+0x8000,data.length)));return btoa(binary);};
   const base64ToBytes=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
   function backupPassphrase(){
     const value=String($("googleDriveBackupPassphrase")?.value||"");
