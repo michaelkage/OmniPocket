@@ -71,10 +71,12 @@
       const data=structuredClone(state);
       const envelope={format:"omnipocket.drive-backup",version:1,createdAt:new Date().toISOString(),data};
       const content=JSON.stringify(envelope);
-      const boundary="omnipocket_"+crypto.randomUUID().replaceAll("-","");
       const metadata={name:"OmniPocket backup "+new Date().toISOString().replace(/[:.]/g,"-")+".json",mimeType:"application/json",parents:["appDataFolder"],description:"Private OmniPocket financial-data backup. Created by OmniPocket."};
-      const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+content+"\r\n--"+boundary+"--";
-      const response=await fetch(UPLOAD+"/files?uploadType=multipart&fields=id,name,modifiedTime",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"multipart/related; boundary="+boundary},body});
+      const init=await fetch(UPLOAD+"/files?uploadType=resumable&fields=id,name,modifiedTime",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Upload-Content-Type":"application/json","X-Upload-Content-Length":String(new Blob([content]).size)},body:JSON.stringify(metadata)});
+      if(!init.ok){const e=await init.json().catch(()=>({}));throw new Error(e.error?.message||"Could not start the Drive backup upload ("+init.status+").");}
+      const uploadUrl=init.headers.get("Location");
+      if(!uploadUrl)throw new Error("Google Drive did not return a resumable upload URL.");
+      const response=await fetch(uploadUrl,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:content});
       if(!response.ok){const e=await response.json().catch(()=>({}));throw new Error(e.error?.message||"Could not upload the OmniPocket backup ("+response.status+").");}
       const created=await response.json();
       localStorage.setItem("omnipocket.drive.lastBackupAt",String(Date.now()));
