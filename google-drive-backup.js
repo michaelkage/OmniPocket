@@ -88,11 +88,11 @@
     }finally{busy=false;}
   }
   async function connect(){
-    try{status("Connecting to Google Drive…");await authorize();await uploadBackup();}
+    try{status("Connecting to Google Drive…");await authorize();await uploadBackup();await renderBackups();}
     catch(error){status(error.message,true);}
   }
   async function backupNow(){
-    try{if(!token||tokenExpiresAt<=Date.now())await authorize();status("Preparing your private backup…");await uploadBackup();}
+    try{if(!token||tokenExpiresAt<=Date.now())await authorize();status("Preparing your private backup…");await uploadBackup();await renderBackups();}
     catch(error){status(error.message,true);}
   }
   async function downloadBackup(fileId){
@@ -120,6 +120,7 @@
     const id=$("googleDriveRestorePoint")?.value;if(!id){status("Choose a backup to restore.",true);return;}
     if(busy)return;busy=true;
     try{
+      if(!token||tokenExpiresAt<=Date.now())await authorize();
       const envelope=await downloadBackup(id),data=validateEnvelope(envelope),c=counts(data);
       const summary="Restore this OmniPocket backup?\n\n"+c.accounts+" accounts\n"+c.transactions+" transactions\n"+c.goals+" goals\n"+c.recurringPayments+" recurring schedules\n"+c.budgets+" budgets\n"+c.snapshots+" wealth snapshots\n\nThis replaces the current local ledger on this device. Export a current backup first if you may need it. Pending provider/outbox jobs are not restored, to prevent accidental duplicate financial actions.";
       if(!window.confirm(summary)){status("Restore cancelled.");return;}
