@@ -38,10 +38,10 @@ Adapters implement two server-only methods:
 - \`quote(payload)\` returns a provider-sourced fee, currency, quote reference and quote expiry.
 - \`execute(payload, idempotencyKey)\` returns a definitive completed/failed result or an uncertain result that requires reconciliation.
 
-The adapter registry is intentionally empty at this stage. Daily caps are reserved atomically using a per-user/day Postgres advisory lock; limits include the provider fee, not only the principal amount, and are calculated independently per currency so NGN, USD, GBP and EUR are never added together. The connected Supabase projects in the current workspace are not identified as OmniPocket's backend, and the project has no configured transfer/bill-payment provider credentials. Consequently:
+The adapter registry is intentionally empty at this stage. Daily caps are reserved atomically using a per-user/day Postgres advisory lock; limits include the provider fee, not only the principal amount, and are calculated independently per currency so NGN, USD, GBP and EUR are never added together. The OmniPocket Supabase project (`cgdfrmdghosgtvvprmix`, `eu-west-1`) has now been identified and the Action Engine migration and `omni-actions` Edge Function are deployed. The function's encryption/worker secrets and trusted scheduler still require configuration, and no transfer/bill-payment provider credentials or adapter are installed. Consequently:
 
-- Intent contract, database schema, permission enforcement, encryption, approval integrity, cancellation and scheduled execution orchestration are implemented in source.
-- Intent creation requires the correct OmniPocket Supabase project and its secrets to be deployed.
+- Intent contract, database schema and RLS, permission enforcement, encryption code, approval integrity, cancellation and scheduled execution orchestration are deployed to the selected project.
+- The Edge Function is ACTIVE, but intent creation remains unavailable until its required secrets are configured.
 - Fee quoting, approval and money movement remain locked until a real adapter is installed and verified in that project's sandbox.
 - No test or simulation is represented as a real transfer.
 
