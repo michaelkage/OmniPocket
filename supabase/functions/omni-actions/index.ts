@@ -46,8 +46,22 @@ const canonical = (value: any): string => {
 async function digest(value: unknown) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(typeof value === "string" ? value : canonical(value)))));
 }
+function keyFromJsonEnv(name: string): string | undefined {
+  const raw = Deno.env.get(name);
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      if (typeof parsed.default === "string" && parsed.default) return parsed.default;
+      const first = Object.values(parsed).find(value => typeof value === "string" && value);
+      if (typeof first === "string") return first;
+    }
+  } catch { /* Fall back to legacy injected key variables. */ }
+  return undefined;
+}
 function admin() {
-  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = keyFromJsonEnv("SUPABASE_SECRET_KEYS") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) throw new ActionError("Omni action backend credentials are not configured.", 503);
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
@@ -56,7 +70,7 @@ async function requireUser(req: Request) {
   const token = authorization.replace(/^Bearer\s+/i, "");
   if (!token || token === authorization) throw new ActionError("Sign in to manage financial actions.", 401);
   const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const key = keyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS") || Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   if (!url || !key) throw new ActionError("Supabase authentication is not configured.", 503);
   const authClient = createClient(url, key, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
   const { data: { user }, error } = await authClient.auth.getUser(token);
