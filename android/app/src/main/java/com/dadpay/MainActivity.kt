@@ -184,16 +184,48 @@ private fun OmniPocketApp() {
                 val encrypted = runCatching { Json.parseToJsonElement(raw).jsonObject["format"]?.jsonPrimitive?.content == "omnipocket.drive-backup-encrypted" }.getOrDefault(false)
                 val proceed: (String?) -> Unit = { passphrase ->
                     scope.launch {
-                        val result = runCatching { importBackupContent(raw, passphrase) }
-                        result.onSuccess { savedRaw ->
-                            backupRaw = savedRaw
-                            navController.navigate("home") {
-                                popUpTo("home") { inclusive = true }
-                                launchSingleTop = true
+                        val staged = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val decrypted = if (encrypted) OmniPocketBackupCrypto.decrypt(raw, passphrase.orEmpty()) else raw
+                                val format = runCatching { Json.parseToJsonElement(decrypted).jsonObject["format"]?.jsonPrimitive?.content }.getOrNull()
+                                val nativePrefs = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.nativePreferences(decrypted) else null
+                                val ledger = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.toNativeLedgerBackup(decrypted) else decrypted
+                                nativePrefs?.let { repository.validateBackupData(it) }
+                                val preview = OmniPocketBackupParser.parse(ledger)
+                                preview
                             }
-                            Toast.makeText(context, "OmniPocket backup restored.", Toast.LENGTH_LONG).show()
+                        }
+                        staged.onSuccess { preview ->
+                            AlertDialog.Builder(context)
+                                .setTitle("Review backup before replacing data")
+                                .setMessage(
+                                    "This backup will replace the current Android ledger and saved setup.\\n\\n" +
+                                        "Accounts: ${preview.accountBalances.size}\\n" +
+                                        "Transactions: ${preview.transactions.size}\\n" +
+                                        "Goals: ${preview.goalProgress.size}\\n" +
+                                        "Budgets: ${preview.budgets.size}\\n" +
+                                        "Recurring items: ${preview.recurringItems.size}\\n" +
+                                        "Currencies: ${preview.currencies.joinToString(", ")}\\n\\n" +
+                                        "Cancel to keep your current data."
+                                )
+                                .setNegativeButton("Keep current data", null)
+                                .setPositiveButton("Replace & restore") { _, _ ->
+                                    scope.launch {
+                                        val result = runCatching { importBackupContent(raw, passphrase) }
+                                        result.onSuccess { savedRaw ->
+                                            backupRaw = savedRaw
+                                            navController.navigate("home") {
+                                                popUpTo("home") { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                            Toast.makeText(context, "OmniPocket backup restored.", Toast.LENGTH_LONG).show()
+                                        }.onFailure { error ->
+                                            Toast.makeText(context, error.message ?: "Could not restore this backup.", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }.show()
                         }.onFailure { error ->
-                            Toast.makeText(context, error.message ?: "Could not restore this backup.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, error.message ?: "This backup could not be validated.", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
