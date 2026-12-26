@@ -134,7 +134,7 @@ assert(app.includes('window.addEventListener("omnipocket:external-state-change"'
 assert(app.includes("if (persistenceConflict) return;"), "a stale tab must stop writing instead of falling back over newer data");
 
 const persistenceBlock = app.slice(app.indexOf("function flushPersistence()"), app.indexOf("function account(id)"));
-assert(persistenceBlock.includes("await storage.save(snapshot);\n        return;"), "healthy IndexedDB writes must return without a synchronous localStorage mirror");
+assert(persistenceBlock.includes("await storage.save(snapshot);") && persistenceBlock.includes('window.dispatchEvent(new CustomEvent("omnipocket:state-persisted"') && persistenceBlock.includes("return;"), "healthy IndexedDB writes must persist and notify without a synchronous localStorage mirror");
 assert(persistenceBlock.includes("if (persistenceReady)"), "IndexedDB must remain the primary persistence path");
 assert(persistenceBlock.includes("localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, __omnipocketFallback: true }));"), "localStorage fallback must be marked so it can supersede stale IndexedDB state");
 assert(srcStorageLoad.includes("fallback?.__omnipocketFallback"), "storage load must detect a marked recovery snapshot before reading IndexedDB");

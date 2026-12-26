@@ -98,7 +98,8 @@
     try{
       const data=structuredClone(state);
       const envelope={format:"omnipocket.drive-backup",version:1,createdAt:new Date().toISOString(),data};
-      const content=JSON.stringify(envelope);
+      const encrypted=await encryptBackup(envelope,backupPassphrase());
+      const content=JSON.stringify(encrypted);
       const metadata={name:"OmniPocket backup "+new Date().toISOString().replace(/[:.]/g,"-")+".json",mimeType:"application/json",parents:["appDataFolder"],description:"Private OmniPocket financial-data backup. Created by OmniPocket."};
       const init=await fetch(UPLOAD+"/files?uploadType=resumable&fields=id,name,modifiedTime",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Upload-Content-Type":"application/json","X-Upload-Content-Length":String(new Blob([content]).size)},body:JSON.stringify(metadata)});
       if(!init.ok){const e=await init.json().catch(()=>({}));throw new Error(e.error?.message||"Could not start the Drive backup upload ("+init.status+").");}
@@ -148,7 +149,9 @@
     if(busy)return;busy=true;
     try{
       if(!token||tokenExpiresAt<=Date.now())await authorize();
-      const downloaded=await downloadBackup(id);\n      const envelope=downloaded?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(downloaded,backupPassphrase()):downloaded;\n      const data=validateEnvelope(envelope),c=counts(data);
+      const downloaded=await downloadBackup(id);
+      const envelope=downloaded?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(downloaded,backupPassphrase()):downloaded;
+      const data=validateEnvelope(envelope),c=counts(data);
       const summary="Restore this OmniPocket backup?\n\n"+c.accounts+" accounts\n"+c.transactions+" transactions\n"+c.goals+" goals\n"+c.recurringPayments+" recurring schedules\n"+c.budgets+" budgets\n"+c.snapshots+" wealth snapshots\n\nThis replaces the current local ledger on this device. Export a current backup first if you may need it. Pending provider/outbox jobs are not restored, to prevent accidental duplicate financial actions.";
       if(!window.confirm(summary)){status("Restore cancelled.");return;}
       const migrated=migrateState(data);
