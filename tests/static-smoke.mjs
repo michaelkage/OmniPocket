@@ -209,3 +209,10 @@ assert(driveBackup.includes("await decryptBackup(downloaded,backupPassphrase())"
 assert(driveBackup.includes('String($("googleDriveBackupPassphrase")?.value||"").length<PASSPHRASE_MIN'), "automatic backups must stop when the in-memory passphrase is unavailable");
 assert(!driveBackup.includes("localStorage.setItem(\"omnipocket.drive.passphrase\""), "backup passphrases must never be persisted");
 assert(fs.readFileSync("v1-completion.js", "utf8").includes('id="googleDriveBackupPassphrase"'), "Drive settings must expose a passphrase input");
+
+
+const nativePreferencesRepo = fs.readFileSync("android/app/src/main/java/com/dadpay/data/PreferencesRepository.kt", "utf8");
+const nativeImportFlow = fs.readFileSync("android/app/src/main/java/com/dadpay/MainActivity.kt", "utf8");
+assert(nativePreferencesRepo.includes("fun validateBackupData(snapshot: JsonObject)"), "Android backup restore must pre-validate native preferences");
+assert(nativePreferencesRepo.includes("The backup contains invalid saved beneficiaries."), "Android backup restore must reject malformed beneficiary data");
+assert(nativeImportFlow.indexOf("repository.validateBackupData(nativePreferences)") < nativeImportFlow.indexOf("wealthRepository.saveBackupAndSync(ledgerBackup)"), "native preference validation must happen before replacing the Android ledger");

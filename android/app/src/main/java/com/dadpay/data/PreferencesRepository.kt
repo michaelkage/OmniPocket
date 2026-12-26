@@ -116,7 +116,30 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    /** Validate every native preference before replacing the financial ledger. */
+    fun validateBackupData(snapshot: JsonObject) {
+        val beneficiaryRows = snapshot["beneficiaries"] as? JsonArray ?: JsonArray(emptyList())
+        runCatching {
+            json.decodeFromString<List<Beneficiary>>(beneficiaryRows.toString())
+        }.getOrElse { throw IllegalArgumentException("The backup contains invalid saved beneficiaries.") }
+
+        val preferredSimValue = snapshot["preferredSimSubscriptionId"]
+        if (preferredSimValue != null && preferredSimValue !is JsonNull) {
+            require((preferredSimValue as? JsonPrimitive)?.content?.toIntOrNull() != null) {
+                "The backup contains an invalid preferred SIM selection."
+            }
+        }
+        listOf("selectedBankIds", "selectedPurposes", "selectedOperators").forEach { key ->
+            val value = snapshot[key] ?: return@forEach
+            require(value is JsonArray) { "The backup contains invalid $key preferences." }
+            require(value.all { it is JsonPrimitive && it.isString }) {
+                "The backup contains invalid $key preferences."
+            }
+        }
+    }
+
     suspend fun restoreBackupData(snapshot: JsonObject) {
+        validateBackupData(snapshot)
         val beneficiaryRows = snapshot["beneficiaries"] as? JsonArray ?: JsonArray(emptyList())
         val restoredBeneficiaries = runCatching {
             json.decodeFromString<List<Beneficiary>>(beneficiaryRows.toString())
