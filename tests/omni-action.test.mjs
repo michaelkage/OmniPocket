@@ -85,6 +85,8 @@ assert.match(ai,/redacted number/);
 assert.match(ai,/window\.OmniPocketAI=.*extractAction/);
 assert.doesNotMatch(html+center+ai,/SUPABASE_SERVICE_ROLE_KEY|OMNI_ACTION_ENCRYPTION_KEY|OMNI_ACTION_WORKER_TOKEN/);
 
+assert.match(edge,/SUPABASE_SECRET_KEYS/);
+assert.match(edge,/SUPABASE_PUBLISHABLE_KEYS/);
 for(const feature of ["requireUser","getUser(token)","encryptPayload","decryptPayload","AES-GCM","approval_hash","workerAuthorized","execute_due","list_events","needs_reconciliation","resolveAdapter","omni_action_approve_intent","omni_action_claim_execution"])assert.ok(edge.includes(feature),`Missing server safety contract: ${feature}`);
 assert.match(edge,/No live fee-quoting provider is configured/);
 assert.match(edge,/No live execution adapter is configured/);
