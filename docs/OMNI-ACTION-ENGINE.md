@@ -49,20 +49,20 @@ VTpass/Flutterwave service checkout is a separate existing integration; its cred
 
 ## Setup
 
-1. Select or create the Supabase project that is actually used by OmniPocket. Do not deploy this migration to an unrelated project.
-2. Apply migrations with \`supabase db push\`.
-3. Deploy the \`omni-actions\` Edge Function.
-4. Configure Edge Function secrets:
-   - \`SUPABASE_URL\`
-   - \`SUPABASE_ANON_KEY\` or \`SUPABASE_PUBLISHABLE_KEY\`
-   - \`SUPABASE_SERVICE_ROLE_KEY\` (server only)
-   - \`OMNI_ACTION_ENCRYPTION_KEY\` (32 random bytes, base64 encoded)
-   - \`OMNI_ACTION_WORKER_TOKEN\` (long random secret for scheduled worker calls)
-   - \`ALLOWED_ORIGIN\` (the exact OmniPocket web origin)
-5. Add and test a provider adapter. It must quote fees before approval and support idempotent execution/reconciliation.
-6. Configure a trusted scheduler to POST \`{"action":"execute_due"}\` to the function with \`x-omni-worker-token\`. Do not expose this token in the browser. Until a provider adapter is configured, due actions remain blocked rather than being falsely marked successful.
+1. Select the OmniPocket Supabase project `cgdfrmdghosgtvvprmix`. Do not deploy this migration to an unrelated project.
+2. Apply migrations with `supabase db push`.
+3. Deploy the `omni-actions` Edge Function.
+4. In **Authentication → Sign In / Providers**, enable **Anonymous sign-ins**. OmniPocket's existing Supabase client creates an anonymous authenticated session before calling Edge Functions. Anonymous users can lose access if they clear browser data or switch devices, so permanent account linking is required before relying on cloud-stored action history in production. Add CAPTCHA and suitable rate limits before opening anonymous sign-in to the public.
+5. Configure the two application-specific Edge Function secrets. Supabase injects the project URL and API keys automatically; the function supports both modern key dictionaries and legacy injected variables:
+   - `OMNI_ACTION_ENCRYPTION_KEY` (32 random bytes, base64 encoded)
+   - `OMNI_ACTION_WORKER_TOKEN` (long random secret for scheduled worker calls)
+   - `ALLOWED_ORIGIN` is optional; it defaults to `https://michaelkage.github.io`.
 
-The function sets \`verify_jwt = false\` because the same endpoint accepts user-JWT calls and a separately authenticated worker call. Every user operation manually validates the Supabase bearer token with \`auth.getUser\`; worker operations require a constant-time comparison of the dedicated worker secret. Never remove either check.
+   From the repository root, run `bash scripts/configure-omni-action-secrets.sh` after installing and authenticating the Supabase CLI. The script generates both secrets locally, sends them directly to project `cgdfrmdghosgtvvprmix`, and deletes its temporary file. It never prints or commits secret values. You can also add the two values manually under **Project → Edge Functions → Secrets** in the Supabase Dashboard.
+6. Add and test a provider adapter. It must quote fees before approval and support idempotent execution/reconciliation.
+7. Configure a trusted scheduler to POST `{"action":"execute_due"}` to the function with `x-omni-worker-token`. Do not expose this token in the browser. Until a provider adapter is configured, due actions remain blocked rather than being falsely marked successful.
+
+The function sets `verify_jwt = false` because the same endpoint accepts user-JWT calls and a separately authenticated worker call. Every user operation manually validates the Supabase bearer token with `auth.getUser`; worker operations require a constant-time comparison of the dedicated worker secret. Never remove either check.
 
 ## Tests
 
