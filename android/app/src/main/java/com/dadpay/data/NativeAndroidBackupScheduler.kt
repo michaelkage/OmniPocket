@@ -112,3 +112,4 @@ class NativeGoogleDriveBackupWorker(appContext: Context, params: WorkerParameter
         Result.failure()
     }
 }
+}
