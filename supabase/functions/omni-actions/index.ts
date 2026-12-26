@@ -153,6 +153,32 @@ function authorize(policy: Policy, intent: any) {
   if (!policy.max_per_transaction_minor || intent.amountMinor > policy.max_per_transaction_minor) throw new ActionError("Action exceeds your per-transaction limit or no limit has been configured.", 403);
   if (!policy.daily_limit_minor) throw new ActionError("Set a daily limit before authorizing financial actions.", 403);
 }
+function encryptionKey() {
+  const raw = Deno.env.get("OMNI_ACTION_ENCRYPTION_KEY") || "";
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(raw), c => c.charCodeAt(0)); }
+  catch { throw new ActionError("Action encryption key is not configured correctly.", 503); }
+  if (bytes.length !== 32) throw new ActionError("Action encryption key must be a 32-byte base64 value.", 503);
+  return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+async function encryptPayload(payload: unknown) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, await encryptionKey(), new TextEncoder().encode(JSON.stringify(payload))
+  );
+  return { ciphertext: b64(new Uint8Array(encrypted)), iv: b64(iv) };
+}
+async function decryptPayload(row: IntentRow) {
+  try {
+    const iv = Uint8Array.from(atob(row.recipient_iv), c => c.charCodeAt(0));
+    const cipher = Uint8Array.from(atob(row.recipient_ciphertext), c => c.charCodeAt(0));
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await encryptionKey(), cipher);
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch {
+    throw new ActionError("Stored action details could not be authenticated. This action is blocked.", 409);
+  }
+}
 function maskRecipient(intent: any) {
   const recipient=intent.recipient||{};
   const value=String(recipient.accountNumber||recipient.phone||recipient.reference||"");
