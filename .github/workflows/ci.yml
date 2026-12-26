@@ -29,6 +29,7 @@ jobs:
           node --check domain.js
           node --check storage.js
           node --check bus.js
+          node --check google-drive-backup.js
           node --check v1-completion.js
           node --check production-hardening.js
           node --check bank-core.js
@@ -53,6 +54,7 @@ jobs:
           test -f sw.js
           test -f manifest.webmanifest
           test -f favicon.svg
+          test -f google-drive-backup.js
           test -f omni-action-contract.js
           test -f omni-action-center.js
           test -f schemas/omnipocket.action.v1.schema.json
