@@ -14,9 +14,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: denoland/setup-deno@v2
+      - name: Edge Function type check
+        run: deno check supabase/functions/omni-actions/index.ts
       - name: JavaScript syntax
         run: |
           node --check omni-ai.js
+          node --check omni-action-contract.js
+          node --check omni-action-center.js
           node --check omni-ai-actions.js
           node --check app.js
           node --check domain.js
@@ -46,12 +51,18 @@ jobs:
           test -f sw.js
           test -f manifest.webmanifest
           test -f favicon.svg
+          test -f omni-action-contract.js
+          test -f omni-action-center.js
+          test -f schemas/omnipocket.action.v1.schema.json
+          test -f supabase/functions/omni-actions/index.ts
+          test -f supabase/migrations/20261226110000_omni_ai_action_engine.sql
       - name: Required integrations present
         run: |
           grep -q "supabase-js" index.html
           grep -q "mono-exchange-token" bank-connection.js
           grep -q "mono-account-sync" bank-connection.js
           grep -q "omnipocket-payment-initiate" app.js
+          grep -q "omni-actions" supabase/config.toml
       - name: No obvious secret leakage
         run: |
           ! grep -RInE 'service_role[[:space:]]*[:=]|sk_live_|sk_test_|MONO_SECRET_KEY=' --exclude-dir=.git --exclude='ci.yml' .

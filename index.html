@@ -510,16 +510,77 @@
             <div id="omniAiStatus" class="detail-callout" role="status" aria-live="polite">Connect your model to create a draft. Nothing is saved automatically.</div>
             <div id="omniAiDraft" class="omni-ai-draft" hidden></div>
           </section>
+          <section class="omni-ai-panel omni-action-center">
+            <div class="widget-head"><div><span class="eyebrow">05 · FINANCIAL ACTIONS</span><h2>Prepare a payment or transfer</h2></div><span class="status-chip">Review · quote · approve</span></div>
+            <p class="muted">AI can help fill the form, but it cannot approve or send money. Recipient details are encrypted by the server before storage. A verified provider quote is required before approval.</p>
+            <div class="omni-action-ai-fill">
+              <label for="omniActionAiPrompt">Describe what you want to prepare (optional)</label>
+              <textarea id="omniActionAiPrompt" rows="2" maxlength="1200" placeholder="Prepare a ₦15,000 transfer to Ada at [bank]…"></textarea>
+              <button type="button" class="secondary" id="omniActionAiFill">✳ Let Omni fill the draft</button>
+              <p class="page-footnote">AI only fills suggested fields. Verify all details and enter bank account numbers directly in the form.</p>
+            </div>
+            <form id="omniActionForm" class="omni-action-form">
+              <label>Action type<select id="omniActionType"><option value="transfer">Bank transfer</option><option value="payment">Bill or merchant payment</option></select></label>
+              <label>Source account<select id="omniActionSourceAccount" required><option value="">Select an account…</option></select></label>
+              <label>Amount<input id="omniActionAmount" type="number" min="0.01" step="0.01" required placeholder="15000"></label>
+              <label>Currency<select id="omniActionCurrency"><option value="NGN">NGN · ₦</option><option value="USD">USD · $</option><option value="GBP">GBP · £</option><option value="EUR">EUR · €</option></select></label>
+              <label>Recipient name<input id="omniActionRecipient" maxlength="100" required autocomplete="off" placeholder="Recipient or merchant"></label>
+              <label>Destination label<input id="omniActionDestination" maxlength="140" required placeholder="e.g. GTBank · Ada's account"></label>
+              <label class="omni-action-bank-field">Recipient bank<input id="omniActionBankName" maxlength="100" placeholder="Bank name"></label>
+              <label class="omni-action-bank-field">Bank code<input id="omniActionBankCode" maxlength="30" placeholder="Provider bank code"></label>
+              <label class="omni-action-bank-field">10-digit account number<input id="omniActionAccountNumber" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Enter directly; never sent to AI"></label>
+              <label class="omni-action-payment-field" hidden>Recipient phone / reference<input id="omniActionRecipientRef" maxlength="100" autocomplete="off" placeholder="Phone number or bill reference"></label>
+              <label class="omni-action-wide">Payment memo<textarea id="omniActionMemo" rows="2" maxlength="180" placeholder="What is this payment for?"></textarea></label>
+              <label>Schedule execution (optional)<input id="omniActionExecuteAt" type="datetime-local"></label>
+              <label>Intent expires after<select id="omniActionExpiry"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="1440" selected>24 hours</option><option value="10080">7 days</option><option value="43200">30 days</option></select></label>
+              <label>Provider preference<select id="omniActionProvider"><option value="auto">Automatic · server chooses</option><option value="mono">Mono</option><option value="flutterwave">Flutterwave</option><option value="vtpass">VTpass</option><option value="custom">Custom adapter</option></select></label>
+              <div class="omni-action-wide dialog-actions"><button type="submit" class="primary" id="omniActionCreate">Create review intent</button></div>
+            </form>
+            <p id="omniActionCenterStatus" class="detail-callout" role="status" aria-live="polite">Connect OmniPocket's financial-action backend to create a secure intent.</p>
+            <section id="omniActionReview" class="omni-action-review" hidden aria-live="polite">
+              <div class="widget-head"><div><span class="eyebrow">ACTION REVIEW</span><h3 id="omniActionReviewTitle">Review this action</h3></div><span class="status-chip" id="omniActionReviewStatus">Draft</span></div>
+              <div id="omniActionReviewSummary" class="omni-action-review-grid"></div>
+              <div class="omni-action-costs"><div><span>Amount</span><strong id="omniActionReviewAmount">—</strong></div><div><span>Provider fee</span><strong id="omniActionReviewFee">Not quoted</strong></div><div><span>Total debit</span><strong id="omniActionReviewTotal">Not quoted</strong></div></div>
+              <p id="omniActionQuoteStatus" class="page-footnote">No provider quote yet. Approval remains locked until fees and total are verified.</p>
+              <label class="omni-action-confirm"><input type="checkbox" id="omniActionConfirmReview"><span>I have checked the recipient, source account, amount, currency, destination, fee and timing. I approve only these exact details.</span></label>
+              <div class="dialog-actions omni-action-buttons">
+                <button type="button" class="secondary" id="omniActionQuote">Get verified fee quote</button>
+                <button type="button" class="primary" id="omniActionApprove" disabled>Approve exact details</button>
+                <button type="button" class="secondary" id="omniActionExecute" disabled>Execute now</button>
+                <button type="button" class="secondary" id="omniActionCancel">Cancel intent</button>
+              </div>
+            </section>
+            <section class="omni-action-history"><div class="widget-head"><strong>Recent financial actions</strong><button type="button" class="secondary" id="omniActionRefresh">Refresh</button></div><div id="omniActionHistory"><p class="muted">No action intents loaded.</p></div><div class="widget-head"><strong>Server audit trail</strong><span class="muted">Sensitive fields excluded</span></div><div id="omniActionAuditLog" class="omni-action-audit-log"><p class="muted">No server audit events yet.</p></div></section>
+          </section>
           <section class="omni-ai-panel omni-ai-actions-panel">
             <div class="widget-head"><div><span class="eyebrow">04 · ACTION CONTROL</span><h2>Permissions & safety</h2></div><span class="status-chip">Human approval required</span></div>
-            <p class="muted">These controls govern AI-prepared transaction drafts only. They do not authorize transfers, bill payments or automatic ledger writes.</p>
+            <p class="muted">The first controls govern local ledger drafts. Financial payments and transfers use the separate server-enforced permissions below.</p>
             <label class="omni-ai-control-row"><input id="omniAiEmergencyPause" type="checkbox"><span><strong>Emergency pause · stop AI action drafts</strong><small>Instantly blocks new transaction drafts. Chat and read-only advice remain available.</small></span></label>
             <label class="omni-ai-control-row"><input id="omniAiDraftPermission" type="checkbox" checked><span><strong>Allow transaction draft preparation</strong><small>Omni may prepare a draft; you must review it in the normal transaction form and press Save yourself.</small></span></label>
             <label class="omni-ai-limit">Maximum amount per AI-prepared transaction <span class="muted">(0 = no limit)</span><input id="omniAiActionLimit" type="number" min="0" step="0.01" value="0"></label>
             <p id="omniAiActionStatus" class="page-footnote" role="status">Action permissions are loading…</p>
+            <div class="omni-action-server-permissions">
+              <div class="widget-head"><div><span class="eyebrow">SERVER-ENFORCED PERMISSIONS</span><strong>Money movement controls</strong></div><span class="status-chip">Default: off</span></div>
+              <label class="omni-ai-control-row"><input id="omniActionEmergencyPause" type="checkbox"><span><strong>Emergency pause all financial actions</strong><small>Blocks new quotes, approvals and execution. Scheduled actions are also blocked while paused.</small></span></label>
+              <label class="omni-ai-control-row"><input id="omniActionAllowPayments" type="checkbox"><span><strong>Allow bill and merchant payments</strong><small>Must be enabled separately from bank transfers.</small></span></label>
+              <label class="omni-ai-control-row"><input id="omniActionAllowTransfers" type="checkbox"><span><strong>Allow bank transfers</strong><small>Requires an explicitly allowlisted source account and provider.</small></span></label>
+              <div class="omni-action-limit-grid">
+                <label>Per-transaction limit (per currency)<input id="omniActionMaxPerTx" type="number" min="0" step="0.01" placeholder="0 = blocked"></label>
+                <label>Daily limit (per currency · UTC day)<input id="omniActionDailyLimit" type="number" min="0" step="0.01" placeholder="0 = blocked"></label>
+              </div>
+              <div><strong class="omni-action-subhead">Allowed source accounts</strong><div id="omniActionAllowedSources" class="omni-action-checklist"><p class="muted">Your local accounts will appear here.</p></div></div>
+              <div><strong class="omni-action-subhead">Allowed providers</strong><div id="omniActionAllowedProviders" class="omni-action-checklist">
+                <label><input type="checkbox" value="auto"> Automatic selection</label><label><input type="checkbox" value="mono"> Mono</label><label><input type="checkbox" value="flutterwave"> Flutterwave</label><label><input type="checkbox" value="vtpass"> VTpass</label><label><input type="checkbox" value="custom"> Custom adapter</label>
+              </div></div>
+              <div><strong class="omni-action-subhead">Allowed currencies</strong><div id="omniActionAllowedCurrencies" class="omni-action-checklist">
+                <label><input type="checkbox" value="NGN"> NGN</label><label><input type="checkbox" value="USD"> USD</label><label><input type="checkbox" value="GBP"> GBP</label><label><input type="checkbox" value="EUR"> EUR</label>
+              </div></div>
+              <div class="dialog-actions"><button type="button" class="primary" id="omniActionSavePermissions">Save server permissions</button></div>
+              <p id="omniActionPermissionStatus" class="page-footnote" role="status">Money-movement permissions are off until you save them.</p>
+            </div>
             <div class="omni-ai-audit"><div class="widget-head"><strong>Recent AI action activity</strong><span class="muted">Stored locally</span></div><div id="omniAiAuditLog" class="omni-ai-audit-log"><p class="muted">No AI action activity yet.</p></div></div>
           </section>
-          <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">THE OMNI AI ROADMAP</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Available · opt-in aggregate context</small></div><div><strong>Approved actions</strong><small>Next · permissions, limits and audit trail</small></div><div><strong>Scheduled automations</strong><small>Later · explicit consent and a kill switch</small></div></div></section>
+          <section class="omni-ai-panel omni-ai-roadmap"><span class="eyebrow">THE OMNI AI ROADMAP</span><h2>One intelligence layer. More capabilities over time.</h2><div class="omni-ai-capabilities"><div><strong>Transaction capture</strong><small>Available · human-reviewed drafts</small></div><div><strong>Financial suggestions</strong><small>Available · opt-in aggregate context</small></div><div><strong>Approved actions</strong><small>Built · approval and audit controls; provider adapters pending</small></div><div><strong>Scheduled automations</strong><small>Built · expiry, scheduling and cancellation; execution adapter pending</small></div></div></section>
         </section>
       </div>
       <div id="pageMore" class="page-view" hidden>
@@ -936,7 +997,10 @@
       <script src="goals-ui.js"></script>
       <script src="accounts-ui.js"></script>
       <script src="app.js"></script>
-      <script src="omni-ai.js"></script>\n      <script src="omni-ai-actions.js"></script>
+      <script src="omni-action-contract.js"></script>
+      <script src="omni-ai.js"></script>
+      <script src="omni-ai-actions.js"></script>
+      <script src="omni-action-center.js"></script>
       <script src="management-ui.js"></script>
       <script src="v1-completion.js"></script>
       <script src="production-hardening.js"></script>

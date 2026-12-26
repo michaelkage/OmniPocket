@@ -18,3 +18,6 @@ verify_jwt = true
 
 [functions.service-checkout]
 verify_jwt = false
+
+[functions.omni-actions]
+verify_jwt = false

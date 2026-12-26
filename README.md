@@ -81,3 +81,12 @@ Reference lists: [Pryme Nigerian bank USSD guide](https://www.mypryme.com/blog/u
 ## Direct airtime and data checkout
 
 The Services workspace includes a provider-backed checkout UI for airtime and mobile data. The server-side Supabase function integrates Flutterwave hosted payment and VTpass catalogue, fulfilment and status requery. Payment must be verified server-side before VTpass is called. Ambiguous provider outcomes are reconciled with the original request ID and are never blindly resubmitted. See docs/SERVICE-CHECKOUT.md for required secrets, webhook setup, sandbox testing and go-live controls. Provider credentials and a configured merchant funding/payment path are required before live purchases can be enabled.
+
+
+## Omni AI financial action engine
+
+Omni AI now has a provider-neutral [`omnipocket.action` v1 JSON Schema](schemas/omnipocket.action.v1.schema.json) for payment and bank-transfer intents, a dedicated review workspace, server-backed granular permissions, per-transaction and daily limits, source-account/provider/currency allowlists, an emergency pause, expiry, scheduled approval, cancellation and a visible server audit trail. Approval and execution reserve fee-inclusive daily limits atomically in Postgres, calculated separately per currency. AI can fill suggested form fields but cannot approve or execute an action.
+
+The Supabase Action Engine encrypts recipient details with AES-256-GCM, stores only masked recipient details alongside the ciphertext, validates user ownership and permissions server-side, binds approvals to an immutable action/fee/total hash, and uses idempotent execution claims. Uncertain provider results are held for reconciliation rather than blindly resubmitted. See [docs/OMNI-ACTION-ENGINE.md](docs/OMNI-ACTION-ENGINE.md) for the schema, lifecycle, secrets and scheduler setup.
+
+**Live money movement is not enabled yet.** The provider adapter registry remains fail-closed until OmniPocket's actual Supabase project is selected and a contracted transfer/payment provider supplies verified fee quotes, idempotent execution and reconciliation. The two Supabase projects currently connected to this workspace are not identified as OmniPocket's backend. No live transfer or payment is claimed.

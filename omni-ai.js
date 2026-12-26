@@ -102,6 +102,29 @@
     return text.trim();
   }
   async function ask(messages,{json=false}={}) { return providerRequest(messages,{json}); }
+  async function extractAction(prompt) {
+    if(!connected) throw new Error("Connect an AI provider first.");
+    const messages=[
+      {role:"system",content:"Extract a proposed financial action from the user's description. Return JSON only with keys type (payment or transfer), amount (decimal major currency units), currency (NGN/USD/GBP/EUR), recipientName, bankName, destinationLabel, memo, sourceAccountRef, needsClarification, clarification. Never invent missing details. Do not output, infer, repeat or request a full bank account number, bank code, PIN, password, card number or authentication secret; the user must enter sensitive destination details directly in OmniPocket's form. If action type, amount, currency, recipient or destination is unclear, set needsClarification true and explain. This is a draft only; never claim it was approved or sent."},
+      {role:"user",content:prompt.slice(0,1200)}
+    ];
+    const safePrompt=prompt.slice(0,1200).replace(/\b\d(?:[\s-]?\d){9,}\b/g,"[redacted number]");
+    messages[1].content=safePrompt;
+    const raw=await ask(messages,{json:true});
+    let parsed;
+    try{parsed=JSON.parse(raw);}catch{throw new Error("The provider did not return valid action JSON. Try a clearer description.");}
+    if(parsed.needsClarification)throw new Error(parsed.clarification||"Please clarify the action details.");
+    if(!["payment","transfer"].includes(String(parsed.type||"").toLowerCase())||!Number.isFinite(Number(parsed.amount))||Number(parsed.amount)<=0)throw new Error("The provider could not identify a valid action type and amount.");
+    return {
+      type:String(parsed.type).toLowerCase(),amount:String(parsed.amount),
+      currency:String(parsed.currency||"NGN").toUpperCase(),
+      recipientName:String(parsed.recipientName||"").slice(0,100),
+      bankName:String(parsed.bankName||"").slice(0,100),
+      destinationLabel:String(parsed.destinationLabel||"").slice(0,140),
+      memo:String(parsed.memo||"").slice(0,180),
+      sourceAccountRef:String(parsed.sourceAccountRef||"").slice(0,120)
+    };
+  }
   function startVoiceCapture(targetId,buttonId) {
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!Speech){setStatus("omniAiVoiceStatus","Voice input is not supported by this browser. You can still type your message.");return;}
@@ -206,5 +229,5 @@
   document.addEventListener("click",e=>{const b=e.target.closest("[data-ai-example]");if(b)$("omniAiPrompt").value=b.dataset.aiExample;});
   restorePrefs();updateConnection();
   window.addEventListener("pagehide",()=>{try{activeRecognition?.stop();}catch{}});
-  window.OmniPocketAI={get connected(){return connected;},get provider(){return provider();},disconnect,clearConversation(){conversation=[];$("omniAiChatLog").innerHTML="";},buildFinancialContext};
+  window.OmniPocketAI={get connected(){return connected;},get provider(){return provider();},disconnect,extractAction,clearConversation(){conversation=[];$("omniAiChatLog").innerHTML="";},buildFinancialContext};
 })();

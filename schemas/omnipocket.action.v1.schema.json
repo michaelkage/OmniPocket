@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://michaelkage.github.io/OmniPocket/schemas/omnipocket.action.v1.schema.json",
+  "title": "OmniPocket Financial Action v1",
+  "description": "Provider-neutral, untrusted proposal format. It is never authorization to move money.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schemaVersion",
+    "id",
+    "idempotencyKey",
+    "type",
+    "currency",
+    "amountMinor",
+    "provider",
+    "sourceAccountRef",
+    "recipient",
+    "destination",
+    "memo",
+    "createdAt",
+    "expiresAt",
+    "executeAt"
+  ],
+  "properties": {
+    "schema": {
+      "const": "omnipocket.action"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "enum": [
+        "payment",
+        "transfer"
+      ]
+    },
+    "currency": {
+      "enum": [
+        "NGN",
+        "USD",
+        "GBP",
+        "EUR"
+      ]
+    },
+    "amountMinor": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "provider": {
+      "enum": [
+        "auto",
+        "mono",
+        "flutterwave",
+        "vtpass",
+        "custom"
+      ]
+    },
+    "sourceAccountRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "recipient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "bankName",
+        "bankCode",
+        "accountNumber",
+        "phone",
+        "reference"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "bankCode": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 34
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 100
+        }
+      }
+    },
+    "destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "kind"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "kind": {
+          "type": "string",
+          "maxLength": 40
+        }
+      }
+    },
+    "memo": {
+      "type": "string",
+      "maxLength": 180
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "executeAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transfer"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recipient": {
+            "properties": {
+              "bankName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bankCode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "accountNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{10}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "payment"
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "recipient": {
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "phone"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "recipient": {
+                "properties": {
+                  "accountNumber": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "accountNumber"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "recipient": {
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "reference"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
