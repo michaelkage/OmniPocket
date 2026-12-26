@@ -1,6 +1,9 @@
 package com.dadpay
 
 import android.Manifest
+import android.app.AlertDialog
+import android.text.InputType
+import android.widget.EditText
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -28,6 +31,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dadpay.data.PreferencesRepository
+import com.dadpay.data.OmniPocketBackupBundle
+import com.dadpay.data.OmniPocketBackupCrypto
 import com.dadpay.data.OmniPocketBackupParser
 import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.StatementCsvParser
@@ -55,6 +60,9 @@ import com.dadpay.ui.theme.DadPayTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +83,37 @@ private fun OmniPocketApp() {
     var backupRaw by remember { mutableStateOf<String?>(null) }
     var stagedStatementRows by remember { mutableStateOf<List<StatementRow>>(emptyList()) }
     var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
+    var pendingBackupExport by remember { mutableStateOf<String?>(null) }
+
+    fun requestBackupPassphrase(title: String, onSubmit: (String) -> Unit) {
+        val field = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "At least 12 characters"
+        }
+        AlertDialog.Builder(context)
+            .setTitle(title)
+            .setMessage("This passphrase encrypts the backup on your device. OmniPocket never saves it. You must remember it to restore your data.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ -> onSubmit(field.text.toString()) }
+            .show()
+    }
+
+    suspend fun importBackupContent(raw: String, passphrase: String?): String {
+        val decrypted = if (raw.contains("\"format\":\"omnipocket.drive-backup-encrypted\"")) {
+            OmniPocketBackupCrypto.decrypt(raw, passphrase.orEmpty())
+        } else raw
+        val format = runCatching { Json.parseToJsonElement(decrypted).jsonObject["format"]?.jsonPrimitive?.content }.getOrNull()
+        val nativePreferences = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.nativePreferences(decrypted) else null
+        val ledgerBackup = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.toNativeLedgerBackup(decrypted) else decrypted
+        withContext(Dispatchers.IO) {
+            OmniPocketBackupParser.parse(ledgerBackup)
+            wealthRepository.saveBackupAndSync(ledgerBackup)
+        }
+        nativePreferences?.let { repository.restoreBackupData(it) }
+        return ledgerBackup
+    }
+
     suspend fun syncRoomBestEffort(rawJson: String) {
         runCatching { withContext(Dispatchers.IO) { wealthRepository.syncBackupToRoom(rawJson) } }
             .onFailure { error ->
@@ -93,30 +132,53 @@ private fun OmniPocketApp() {
         }
     }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val result = runCatching {
-                    val raw = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                            ?: error("Could not read the selected backup file.")
-                    }
-                    withContext(Dispatchers.IO) {
-                        OmniPocketBackupParser.parse(raw)
-                        wealthRepository.saveBackupAndSync(raw)
-                    }
-                    raw
-                }
-                result.onSuccess { savedRaw ->
-                    backupRaw = savedRaw
-                    navController.navigate("home") {
-                        popUpTo("home") { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }.onFailure { error ->
-                    Toast.makeText(context, error.message ?: "Could not read this backup.", Toast.LENGTH_LONG).show()
+        if (uri != null) scope.launch {
+            val read = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("Could not read the selected backup file.")
                 }
             }
+            read.onSuccess { raw ->
+                val encrypted = raw.contains("\"format\":\"omnipocket.drive-backup-encrypted\"")
+                val proceed: (String?) -> Unit = { passphrase ->
+                    scope.launch {
+                        val result = runCatching { importBackupContent(raw, passphrase) }
+                        result.onSuccess { savedRaw ->
+                            backupRaw = savedRaw
+                            navController.navigate("home") {
+                                popUpTo("home") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                            Toast.makeText(context, "OmniPocket backup restored.", Toast.LENGTH_LONG).show()
+                        }.onFailure { error ->
+                            Toast.makeText(context, error.message ?: "Could not restore this backup.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                if (encrypted) requestBackupPassphrase("Unlock OmniPocket backup", proceed) else proceed(null)
+            }.onFailure { error ->
+                Toast.makeText(context, error.message ?: "Could not read this backup.", Toast.LENGTH_LONG).show()
+            }
         }
+    }
+
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val result = runCatching {
+                val payload = pendingBackupExport ?: error("No prepared backup is available.")
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Could not write the selected backup destination.")
+                }
+            }
+            result.onSuccess {
+                Toast.makeText(context, "Encrypted backup saved. If you selected Google Drive, it is now in your Drive.", Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                Toast.makeText(context, error.message ?: "Could not save the backup.", Toast.LENGTH_LONG).show()
+            }
+            pendingBackupExport = null
+        } else pendingBackupExport = null
     }
 
     val statementPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -206,6 +268,28 @@ private fun OmniPocketApp() {
             NativeWealthScreen(
                 preview = backupPreview,
                 onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/*")) },
+                onExportBackup = {
+                    val currentBackup = backupRaw
+                    if (currentBackup.isNullOrBlank()) {
+                        Toast.makeText(context, "Import or create your wealth ledger before exporting a full backup.", Toast.LENGTH_LONG).show()
+                    } else requestBackupPassphrase("Encrypt full OmniPocket backup") { passphrase ->
+                        scope.launch {
+                            val result = runCatching {
+                                require(passphrase.length >= 12) { "Use a passphrase of at least 12 characters." }
+                                val nativePrefs = repository.exportBackupData()
+                                val envelope = withContext(Dispatchers.IO) { OmniPocketBackupBundle.create(currentBackup, nativePrefs) }
+                                withContext(Dispatchers.IO) { OmniPocketBackupCrypto.encrypt(envelope, passphrase, java.time.Instant.now().toString()) }
+                            }
+                            result.onSuccess { encrypted ->
+                                pendingBackupExport = encrypted
+                                exportPicker.launch("OmniPocket-encrypted-backup.json")
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Could not prepare backup.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+
                 onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
                 stagedStatementRows = stagedStatementRows,
                 onClearStatementRows = { stagedStatementRows = emptyList() },

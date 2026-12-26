@@ -79,6 +79,7 @@ private enum class WealthTab(val label: String, val icon: Int) {
 fun NativeWealthScreen(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
+    onExportBackup: () -> Unit,
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
@@ -140,7 +141,7 @@ fun NativeWealthScreen(
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.STATISTICS -> StatisticsScreen(preview)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
@@ -431,6 +432,7 @@ private fun GoalsContent(
 private fun ImportContent(
     preview: OmniPocketBackupPreview?,
     onImportBackup: () -> Unit,
+    onExportBackup: () -> Unit,
     onImportStatement: () -> Unit,
     stagedRows: List<StatementRow>,
     onClearStagedRows: () -> Unit,
@@ -445,6 +447,14 @@ private fun ImportContent(
     val currencyMatches = selectedAccount != null && stagedRows.all { it.currency.equals(selectedAccount.currency, true) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SectionHeading("Bring data in", "IMPORT") }
+        item {
+            ImportCard(
+                title = "Encrypted full backup",
+                body = "Export your ledger, saved beneficiaries, preferred SIM and service setup. Choose Google Drive in Android's save picker to store it in your own account. The same encrypted backup can be restored on web or Android.",
+                action = "Encrypt & save backup",
+                onClick = onExportBackup
+            )
+        }
         item {
             ImportCard(
                 title = "OmniPocket backup",
