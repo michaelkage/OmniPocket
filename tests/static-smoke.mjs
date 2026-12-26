@@ -78,6 +78,8 @@ for (const src of files.filter(f => f.endsWith(".js") && f !== "sw.js")) {
 
 // Config must not be hardcoded in app.js any more.
 assert(build.includes("OMNIPOCKET_CONFIG"), "_build.js must define the runtime config");
+assert(build.includes("https://cgdfrmdghosgtvvprmix.supabase.co"), "_build.js must default to the selected OmniPocket Supabase project");
+assert(build.includes("sb_publishable_zRqnU_2XUktpea1HcV-kZw_5yYYHVpW"), "_build.js must use the selected project's publishable key");
 assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(app), "Supabase URL must not be hardcoded in app.js");
 assert(!/sb_publishable_/.test(app), "Supabase publishable key must not be hardcoded in app.js");
 assert(app.includes('merchantName: String(t.external.merchantName || "").trim().slice(0, 160) || null'), "transaction migration must preserve bounded external merchant names for learned categorisation");
