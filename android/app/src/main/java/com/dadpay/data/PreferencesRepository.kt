@@ -9,9 +9,18 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.dadpay.models.Beneficiary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 private val Context.dadPayDataStore by preferencesDataStore(
     name = "dadpay_preferences"
@@ -88,6 +97,38 @@ class PreferencesRepository(context: Context) {
     suspend fun clearPreferredSim() {
         dataStore.edit { preferences ->
             preferences.remove(Keys.PREFERRED_SIM_ID)
+        }
+    }
+
+
+    suspend fun exportBackupData(): JsonObject {
+        val preferences = dataStore.data.first()
+        val beneficiariesJson = runCatching {
+            json.parseToJsonElement(preferences[Keys.BENEFICIARIES] ?: "[]")
+        }.getOrDefault(JsonArray(emptyList()))
+        return buildJsonObject {
+            put("beneficiaries", beneficiariesJson)
+            put("preferredSimSubscriptionId", preferences[Keys.PREFERRED_SIM_ID]?.let(::JsonPrimitive) ?: JsonNull)
+            put("selectedBankIds", JsonArray((preferences[Keys.SELECTED_BANKS] ?: setOf("gtbank")).sorted().map(::JsonPrimitive)))
+            put("selectedPurposes", JsonArray((preferences[Keys.SELECTED_PURPOSES] ?: emptySet()).sorted().map(::JsonPrimitive)))
+            put("selectedOperators", JsonArray((preferences[Keys.SELECTED_OPERATORS] ?: emptySet()).sorted().map(::JsonPrimitive)))
+        }
+    }
+
+    suspend fun restoreBackupData(snapshot: JsonObject) {
+        val beneficiaryRows = snapshot["beneficiaries"] as? JsonArray ?: JsonArray(emptyList())
+        val restoredBeneficiaries = runCatching {
+            json.decodeFromJsonElement<List<Beneficiary>>(beneficiaryRows)
+        }.getOrElse { throw IllegalArgumentException("The backup contains invalid saved beneficiaries.") }
+        fun stringSet(key: String): Set<String> =
+            (snapshot[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: emptySet()
+        val preferredSim = (snapshot["preferredSimSubscriptionId"] as? JsonPrimitive)?.intOrNull
+        dataStore.edit { prefs ->
+            prefs[Keys.BENEFICIARIES] = json.encodeToString(restoredBeneficiaries)
+            if (preferredSim == null) prefs.remove(Keys.PREFERRED_SIM_ID) else prefs[Keys.PREFERRED_SIM_ID] = preferredSim
+            prefs[Keys.SELECTED_BANKS] = stringSet("selectedBankIds").ifEmpty { setOf("gtbank") }
+            prefs[Keys.SELECTED_PURPOSES] = stringSet("selectedPurposes")
+            prefs[Keys.SELECTED_OPERATORS] = stringSet("selectedOperators")
         }
     }
 
