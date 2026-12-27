@@ -70,18 +70,20 @@
     const material=await crypto.subtle.importKey("raw",enc(passphrase),"PBKDF2",false,["deriveKey"]);
     return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:PBKDF2_ITERATIONS,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
   }
-  async function encrypt(value){
+  async function encryptWithKey(value,cryptoKey){
     const iv=crypto.getRandomValues(new Uint8Array(12));
-    const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc(JSON.stringify(value)));
+    const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},cryptoKey,enc(JSON.stringify(value)));
     return {v:1,iv:toBase64(iv),ciphertext:toBase64(new Uint8Array(ciphertext))};
   }
-  async function decrypt(envelope){
+  async function decryptWithKey(envelope,cryptoKey){
     if(!envelope||envelope.v!==1||!envelope.iv||!envelope.ciphertext)throw new Error("Cloud sync record has an unsupported encrypted format.");
     try{
-      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64(envelope.iv)},key,fromBase64(envelope.ciphertext));
+      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64(envelope.iv)},cryptoKey,fromBase64(envelope.ciphertext));
       return JSON.parse(new TextDecoder().decode(plaintext));
     }catch{throw new Error("Could not decrypt cloud data. Check that every device uses the same sync passphrase.");}
   }
+  async function encrypt(value){return encryptWithKey(value,key);}
+  async function decrypt(envelope){return decryptWithKey(envelope,key);}
   async function loadMeta(){
     meta=await storage.getMeta(localMetaKey())||{};
     pending=Array.isArray(meta.pending)?meta.pending:[];
@@ -283,7 +285,7 @@
     channel=client.channel("omni-sync-"+user.id)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"omni_sync_changes",filter:"user_id=eq."+user.id},()=>pullRemote())
       .subscribe(status=>{
-        if(status==="SUBSCRIBED")emit("Live connection established. Listening for changes from your other devices.","good");
+        if(status==="SUBSCRIBED"){emit("Live connection established. Listening for changes from your other devices.","good");pullRemote();}
         else if(["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(status))emit("Live connection interrupted. Automatic catch-up will run when the connection returns.","warning");
       });
   }
@@ -383,6 +385,8 @@
   }
   window.addEventListener("omnipocket:state-persisted",captureLocalChanges);
   window.addEventListener("online",async()=>{if(running){await pullRemote();await pushPending();}});
+  window.addEventListener("focus",()=>{if(running)pullRemote();});
+  document.addEventListener("visibilitychange",()=>{if(running&&!document.hidden)pullRemote();});
   window.addEventListener("offline",()=>{if(running)emit("Offline. Local edits are saved and will sync when you reconnect.","warning");});
-  window.OmniPocketSync={start,enable,signIn,pause,mount,encrypt,decrypt,snapshot,makeDiff,deriveKey};
+  window.OmniPocketSync={start,enable,signIn,pause,mount,encrypt,decrypt,encryptWithKey,decryptWithKey,snapshot,makeDiff,deriveKey};
 })();
