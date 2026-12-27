@@ -278,4 +278,12 @@ assert.match(nativeCryptoTests, /rejectsMalformedEnvelopeDimensions/);
 assert.match(nativeDrive, /isManagedBackupName/);
 assert.match(fs.readFileSync("android/app/src/test/java/com/dadpay/data/NativeGoogleDriveBackupTest.kt", "utf8"), /historyAndRetentionIgnoreUnmanagedAppDataFiles/);
 assert.match(driveBackup, /ciphertext\.length>100\*1024\*1024/);
+assert.match(driveBackup, /function renderRecoveryHealth/);
+assert.match(driveBackup, /function verifySelectedBackup/);
+assert.match(driveBackup, /No local data was changed/);
+assert.match(driveBackup, /googleDriveVerify/);
+assert.match(completion, /googleDriveHealthStatus/);
+assert.match(completion, /googleDriveHealthMeta/);
+assert.match(completion, /Verify selected backup/);
+
 
