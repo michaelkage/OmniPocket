@@ -274,7 +274,7 @@
     baseline=snapshot({});
     if(localExists){
       const events=makeDiff(baseline,snapshot(local),revisions,pending);
-      for(const event of events){event.payload=event.operation==="upsert"?await encrypt(event.plain):null;delete event.plain;pending.push(event);}
+      for(const event of events){event.payload=event.operation==="upsert"?await encrypt(event.plain,event):null;delete event.plain;pending.push(event);}
     }
     baseline=snapshot(local);
     meta.initialized=true;
