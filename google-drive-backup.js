@@ -5,7 +5,7 @@
   const DRIVE="https://www.googleapis.com/drive/v3";
   const UPLOAD="https://www.googleapis.com/upload/drive/v3";
   const SCOPE="https://www.googleapis.com/auth/drive.appdata";
-  const KEEP=10;
+  const KEEP=10,MAX_BACKUP_BYTES=100*1024*1024;
   let token="",tokenExpiresAt=0,tokenClient=null,busy=false,scriptPromise=null;
   const $=id=>document.getElementById(id);
   const integration=()=>{state.settings.integrations=state.settings.integrations||{};return state.settings.integrations;};
@@ -128,9 +128,17 @@
     catch(error){status(error.message,true);}
   }
   async function downloadBackup(fileId){
+    const metadata=await drive("/files/"+encodeURIComponent(fileId)+"?fields=id,name,mimeType,size,modifiedTime");
+    if(!metadata.name?.startsWith("OmniPocket backup ")||!metadata.name.endsWith(".json"))throw new Error("This file is not an OmniPocket backup.");
+    if(metadata.size&&Number(metadata.size)>MAX_BACKUP_BYTES)throw new Error("This backup exceeds the safe 100 MiB download limit.");
+    if(metadata.mimeType&&metadata.mimeType!=="application/json")throw new Error("This backup has an unexpected file type.");
     const response=await fetch(DRIVE+"/files/"+encodeURIComponent(fileId)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
     if(!response.ok)throw new Error("Could not download this backup ("+response.status+").");
-    return response.json();
+    const contentLength=Number(response.headers.get("Content-Length")||0);
+    if(contentLength>MAX_BACKUP_BYTES)throw new Error("This backup exceeds the safe 100 MiB download limit.");
+    const raw=await response.text();
+    if(new TextEncoder().encode(raw).length>MAX_BACKUP_BYTES)throw new Error("This backup exceeds the safe 100 MiB download limit.");
+    try{return JSON.parse(raw);}catch{throw new Error("This backup is not valid JSON or is damaged.");}
   }
   function validateEnvelope(envelope){
     const data=envelope?.format==="omnipocket.drive-backup"?envelope.data:envelope;
