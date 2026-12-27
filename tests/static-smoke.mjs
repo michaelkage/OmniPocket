@@ -289,7 +289,7 @@ assert.match(driveBackup, /new TextEncoder\(\)\.encode\(raw\)\.length>MAX_BACKUP
 assert.match(driveBackup, /No local data was changed/);
 assert.match(driveBackup, /function renderRestoreComparison/);
 assert.match(driveBackup, /Your local ledger changed after the preview/);
-assert.match(driveBackup, /await uploadBackup\(localSnapshot\)/);
+assert.match(driveBackup, /await uploadBackup\(localSnapshot,\{preserveId:targetId\}\)/);
 assert.match(driveBackup, /selected cloud snapshot changed after preview/);
 assert.match(driveBackup, /pendingRestore/);
 assert.match(completionUi, /googleDriveRestoreComparison/);
