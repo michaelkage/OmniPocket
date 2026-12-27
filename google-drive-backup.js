@@ -23,10 +23,11 @@
   }
   async function encryptBackup(envelope,passphrase){
     if(!crypto?.subtle)throw new Error("This browser does not support secure backup encryption.");
+    const plaintext=new TextEncoder().encode(JSON.stringify(envelope));
+    if(plaintext.length+16>100*1024*1024)throw new Error("Backup exceeds the safe 100 MiB encryption limit.");
     const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
     const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
     const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:PBKDF2_ITERATIONS},material,{name:"AES-GCM",length:256},false,["encrypt"]);
-    const plaintext=new TextEncoder().encode(JSON.stringify(envelope));
     const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,plaintext);
     return {format:"omnipocket.drive-backup-encrypted",version:1,kdf:"PBKDF2-SHA-256",iterations:PBKDF2_ITERATIONS,cipher:"AES-256-GCM",salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(ciphertext),createdAt:envelope.createdAt};
   }
