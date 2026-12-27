@@ -3216,6 +3216,16 @@ window.addEventListener("load", async () => {
   // Restore local state first, then refresh connected provider adapters.
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
   await bootstrapStorage();
+  await window.OmniPocketSync?.start({
+    getState: () => state,
+    applyState: async next => {
+      const migrated = migrateState(next);
+      await storage.save(migrated);
+      state = migrated;
+      rebuildBalances();
+      render();
+    }
+  });
   await handleMonoLinkReturn();
   syncConnectedBankAccounts().catch(error => console.warn("Automatic bank sync failed.", error));
   // Automatic refresh is intentionally opt-in to avoid starting a timer before the bank adapter is ready.\n  if (typeof window.scheduleAutomaticBankSync === "function") window.scheduleAutomaticBankSync();

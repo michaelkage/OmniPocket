@@ -4,7 +4,7 @@ class OmniPocketStorage {
     this.dbName = dbName;
     this.storeName = storeName;
     this.legacyKey = legacyKey;
-    this.version = 5;
+    this.version = 6;
     this.key = "current";
     this.dbPromise = null;
     this.cache = null;
@@ -692,6 +692,29 @@ class OmniPocketStorage {
     return legacy.length;
   }
 
+  async getMeta(key) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(this.metaStoreName, "readonly");
+      const request = tx.objectStore(this.metaStoreName).get(String(key));
+      let value = null;
+      request.onsuccess = () => { value = request.result?.value ?? null; };
+      request.onerror = () => reject(request.error || new Error("Could not read local sync metadata."));
+      tx.oncomplete = () => resolve(value);
+      tx.onerror = () => reject(tx.error || new Error("Local sync metadata read failed."));
+      tx.onabort = () => reject(tx.error || new Error("Local sync metadata read was aborted."));
+    });
+  }
+  async setMeta(key, value) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(this.metaStoreName, "readwrite");
+      tx.objectStore(this.metaStoreName).put({ key: String(key), value });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Could not persist local sync metadata."));
+      tx.onabort = () => reject(tx.error || new Error("Local sync metadata write was aborted."));
+    });
+  }
   async clear() {
     const db = await this.open();
     const stores = [...this.entityStoreNames, this.metaStoreName, this.storeName, "outbox"];
