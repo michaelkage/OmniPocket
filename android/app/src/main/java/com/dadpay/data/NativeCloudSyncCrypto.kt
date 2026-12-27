@@ -1,6 +1,5 @@
 package com.dadpay.data
 
-import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.util.Base64
@@ -9,6 +8,8 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -48,13 +49,11 @@ object NativeCloudSyncCrypto {
     }
 
     fun aad(userId: String, entityType: String, entityId: String, revision: Long, operation: String): ByteArray {
-        // JSON.stringify([userId, entity_type, entity_id, revision, operation])
-        val values = listOf(userId, entityType, entityId, revision.toString(), operation)
-        val json = "[\"" + values.mapIndexed { index, value ->
-            if (index == 3) value else Json.encodeToString(kotlinx.serialization.serializer<String>(), value)
-                .removePrefix("\"").removeSuffix("\"")
-        }.joinToString("\",\"") + "\"]"
-        return json.toByteArray(StandardCharsets.UTF_8)
+        // JsonArray preserves the numeric revision exactly as JSON.stringify does.
+        return JsonArray(listOf(
+            JsonPrimitive(userId), JsonPrimitive(entityType), JsonPrimitive(entityId),
+            JsonPrimitive(revision), JsonPrimitive(operation)
+        )).toString().toByteArray(StandardCharsets.UTF_8)
     }
 
     fun encrypt(plaintext: String, key: ByteArray, associatedData: ByteArray): Envelope {
