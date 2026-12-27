@@ -5,7 +5,7 @@ const files = [
   "index.html", "styles.css", "sw.js", "manifest.webmanifest", "favicon.svg", "_build.js",
   "app.js", "google-drive-backup.js", "omni-ai.js", "omni-action-contract.js", "omni-action-center.js", "management-ui.js", "domain.js", "storage.js", "bus.js", "bank-core.js", "architecture.js",
   "diagnostics.js", "v1-completion.js", "production-hardening.js", "financial-services.js",
-  "supabase-client.js", "service-checkout.js",
+  "supabase-client.js", "sync-engine.js", "service-checkout.js",
   "bank-connection.js",
   "bank-sync-ui.js",
   "payments-ui.js",
@@ -60,11 +60,31 @@ assert(!/areyxlydzqzlzmgzavpi\.supabase\.co/.test(client + app), "Supabase URL m
 // otherwise the PWA serves index.html in place of the missing JS when offline.
 const sw = fs.readFileSync("sw.js", "utf8");
 assert(/const CACHE="omnipocket-shell-v\d+"/.test(sw), "service worker must version its shell cache");
-assert(sw.includes('const CACHE="omnipocket-shell-v34"'), "shell cache must be bumped when the app shell changes");
+assert(sw.includes('const CACHE="omnipocket-shell-v35"'), "shell cache must be bumped when the app shell changes");
 const cacheLine = sw.split("\n").find(line => line.includes("const ASSETS="));
 assert(cacheLine, "sw.js must declare an ASSETS list");
 for (const marker of ["omni-action-contract.js", "omni-action-center.js", "google-drive-backup.js"]) assert(cacheLine.includes(`"./${marker}"`), `PWA cache must include ${marker}`);
 for (const marker of ["omniActionForm", "omniActionReview", "omniActionAuditLog", "omniActionEmergencyPause"]) assert(html.includes(`id="${marker}"`), `Missing Omni AI action UI: ${marker}`);
+const sync = fs.readFileSync("sync-engine.js", "utf8");
+assert.match(html,/src="sync-engine.js"/);
+assert.match(sync,/PBKDF2_ITERATIONS=310000/);
+assert.match(sync,/AES-GCM/);
+assert.match(sync,/omni_sync_changes/);
+assert.match(sync,/postgres_changes/);
+assert.match(sync,/revision gap was detected/);
+assert.match(sync,/Concurrent edits to the same record/);
+assert.match(sync,/Both this device and the cloud already contain data/);
+assert.match(sync,/delete settings.integrations/);
+assert.match(sync,/delete copy.balance/);
+assert.match(storage,/async getMeta\\(key\\)/);
+assert.match(storage,/async setMeta\\(key, value\\)/);
+const syncMigration = fs.readFileSync("supabase/migrations/20261227170000_omni_cloud_sync.sql", "utf8");
+assert.match(syncMigration,/enable row level security/);
+assert.match(syncMigration,/is_anonymous/);
+assert.match(syncMigration,/unique \\(user_id, entity_type, entity_id, revision\\)/);
+assert.match(syncMigration,/omni_sync_changes_immutable/);
+assert.match(syncMigration,/alter publication supabase_realtime add table public\\.omni_sync_changes/);
+assert.match(syncMigration,/grant select, insert on public\\.omni_sync_changes to authenticated/);
 const supabaseConfig = fs.readFileSync("supabase/config.toml", "utf8");
 assert(supabaseConfig.includes("[functions.omni-actions]"), "Omni AI action Edge Function must be configured");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {
