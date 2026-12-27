@@ -5,8 +5,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class NativeCloudSyncCryptoTest {
-    @Test fun decryptsBrowserCloudSyncV2Fixture() {
-        // Web Crypto PBKDF2-SHA-256 + AES-GCM fixture, AAD JSON.stringify(["user-1","transactions","tx-1",1,"upsert"]).
+    @Test fun roundTripsV2EnvelopeAndBindsEventAad() {
+        // AAD must byte-match the browser's JSON.stringify([userId, type, id, revision, operation]).
         val salt = ByteArray(16) { it.toByte() }
         val key = NativeCloudSyncCrypto.deriveKey("correct horse battery staple", salt)
         // Encryption round-trip is covered independently; this assertion pins AAD byte compatibility.

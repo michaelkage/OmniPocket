@@ -7,7 +7,7 @@ The Android module now has two protocol components:
 - `NativeCloudSyncCrypto`: UTF-8 PBKDF2-HMAC-SHA-256 with 310,000 iterations, 16-byte profile salt, 32-byte AES key, AES-GCM 12-byte IV, 128-bit authentication tag, v2 envelope and event-bound AAD.
 - `NativeCloudSyncTransport`: Supabase email OTP request/verification, refresh-token exchange, permanent-user check, profile salt initialization, durable event-page reads and append-only event inserts.
 
-The transport calls the same `omni_sync_profiles` and `omni_sync_changes` tables used by the web/PWA client. It uses the public publishable key and the signed-in user's access token, so database RLS remains the authorization boundary. No service-role key is present in Android.
+The transport calls the same `omni_sync_profiles` and `omni_sync_changes` tables used by the web/PWA client. Supabase Auth must be configured to send a numeric email OTP (the default magic-link email template may need to be changed to use `{{ .Token }}` for the Android code-entry flow). It uses the public publishable key and the signed-in user's access token, so database RLS remains the authorization boundary. No service-role key is present in Android.
 
 ## Security and compatibility rules
 
