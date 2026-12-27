@@ -97,6 +97,7 @@ private fun OmniPocketApp() {
     var driveAccount by remember { mutableStateOf<GoogleSignInAccount?>(null) }
     var driveBackups by remember { mutableStateOf<List<NativeDriveBackupFile>>(emptyList()) }
     var driveBackupCadence by remember { mutableStateOf(NativeAndroidBackupScheduler.cadence(context)) }
+    var driveBackupStatus by remember { mutableStateOf(NativeAndroidBackupScheduler.status(context)) }
     val driveScope = remember { Scope(NativeGoogleDriveBackup.APP_DATA_SCOPE) }
     val driveSignInClient = remember {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -108,6 +109,8 @@ private fun OmniPocketApp() {
             runCatching { GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java) }
                 .onSuccess { account ->
                     driveAccount = account
+                    NativeAndroidBackupScheduler.markAuthorizationRestored(context)
+                    driveBackupStatus = NativeAndroidBackupScheduler.status(context)
                     Toast.makeText(context, "Google Drive connected: ${account.email ?: "Google account"}.", Toast.LENGTH_LONG).show()
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { val token = GoogleAuthUtil.getToken(context, account.account ?: error("Google account details are unavailable."), "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}"); NativeGoogleDriveBackup.list(token) } }
@@ -139,6 +142,29 @@ private fun OmniPocketApp() {
             .show()
     }
 
+    suspend fun commitBackupRestore(ledger: String, nativePreferences: kotlinx.serialization.json.JsonObject?) {
+        val previousLedger = withContext(Dispatchers.IO) { wealthRepository.readBackup() }
+        val previousPreferences = repository.exportBackupData()
+        NativeBackupRestoreCoordinator.apply(
+            applyPreferences = {
+                nativePreferences?.let { repository.restoreBackupData(it) }
+            },
+            applyLedger = {
+                withContext(Dispatchers.IO) { wealthRepository.saveBackupAndSync(ledger) }
+            },
+            rollbackPreferences = {
+                if (nativePreferences != null) repository.restoreBackupData(previousPreferences)
+            },
+            rollbackLedger = {
+                withContext(Dispatchers.IO) {
+                    if (previousLedger != null) wealthRepository.saveBackupAndSync(previousLedger)
+                    // When no JSON recovery copy existed, saveBackupAndSync already rolls back
+                    // its file on Room transaction failure; Room's transaction preserves old rows.
+                }
+            }
+        )
+    }
+
     suspend fun importBackupContent(raw: String, passphrase: String?): String {
         val decrypted = if (runCatching { Json.parseToJsonElement(raw).jsonObject["format"]?.jsonPrimitive?.content == "omnipocket.drive-backup-encrypted" }.getOrDefault(false)) {
             OmniPocketBackupCrypto.decrypt(raw, passphrase.orEmpty())
@@ -147,11 +173,8 @@ private fun OmniPocketApp() {
         val nativePreferences = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.nativePreferences(decrypted) else null
         val ledgerBackup = if (format == "omnipocket.drive-backup") OmniPocketBackupBundle.toNativeLedgerBackup(decrypted) else decrypted
         nativePreferences?.let { repository.validateBackupData(it) }
-        withContext(Dispatchers.IO) {
-            OmniPocketBackupParser.parse(ledgerBackup)
-            wealthRepository.saveBackupAndSync(ledgerBackup)
-        }
-        nativePreferences?.let { repository.restoreBackupData(it) }
+        withContext(Dispatchers.IO) { OmniPocketBackupParser.parse(ledgerBackup) }
+        commitBackupRestore(ledgerBackup, nativePreferences)
         return ledgerBackup
     }
 
@@ -430,8 +453,7 @@ private fun OmniPocketApp() {
                                             .setPositiveButton("Replace & restore") { _, _ ->
                                                 scope.launch {
                                                     val restored = runCatching {
-                                                        withContext(Dispatchers.IO) { wealthRepository.saveBackupAndSync(ledger) }
-                                                        repository.restoreBackupData(prefs)
+                                                        commitBackupRestore(ledger, prefs)
                                                         ledger
                                                     }
                                                     restored.onSuccess { saved ->
@@ -464,6 +486,7 @@ private fun OmniPocketApp() {
                     }
                 },
                 driveBackupCadence = driveBackupCadence,
+                driveBackupStatus = driveBackupStatus,
                 onScheduleDriveBackup = { requested ->
                     if (driveAccount == null) {
                         driveSignInLauncher.launch(driveSignInClient.signInIntent)
@@ -475,13 +498,14 @@ private fun OmniPocketApp() {
                                 if (choice == 2) {
                                     NativeAndroidBackupScheduler.disable(context)
                                     driveBackupCadence = "off"
+                                    driveBackupStatus = NativeAndroidBackupScheduler.status(context)
                                 } else {
                                     val cadence = if (choice == 0) "daily" else "weekly"
                                     requestBackupPassphrase("Protect scheduled backup passphrase") { passphrase ->
                                         runCatching {
                                             NativeBackupPassphraseVault.save(context, passphrase)
                                             NativeAndroidBackupScheduler.schedule(context, cadence)
-                                        }.onSuccess { driveBackupCadence = cadence }
+                                        }.onSuccess { driveBackupCadence = cadence; driveBackupStatus = NativeAndroidBackupScheduler.status(context) }
                                             .onFailure { error -> Toast.makeText(context, error.message ?: "Could not schedule backups.", Toast.LENGTH_LONG).show() }
                                     }
                                 }
@@ -491,7 +515,7 @@ private fun OmniPocketApp() {
                             runCatching {
                                 NativeBackupPassphraseVault.save(context, passphrase)
                                 NativeAndroidBackupScheduler.schedule(context, "daily")
-                            }.onSuccess { driveBackupCadence = "daily"; Toast.makeText(context, "Daily encrypted Drive backups scheduled.", Toast.LENGTH_LONG).show() }
+                            }.onSuccess { driveBackupCadence = "daily"; driveBackupStatus = NativeAndroidBackupScheduler.status(context); Toast.makeText(context, "Daily encrypted Drive backups scheduled.", Toast.LENGTH_LONG).show() }
                                 .onFailure { error -> Toast.makeText(context, error.message ?: "Could not schedule backups.", Toast.LENGTH_LONG).show() }
                         }
                     }

@@ -9,6 +9,8 @@ import java.time.Instant
 
 data class NativeDriveBackupFile(val id: String, val name: String, val createdTime: String)
 
+class DriveAuthorizationRequiredException(message: String) : java.io.IOException(message)
+
 /** Minimal Drive REST client limited to the private appDataFolder. Call only from Dispatchers.IO. */
 object NativeGoogleDriveBackup {
     const val APP_DATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
@@ -94,7 +96,7 @@ object NativeGoogleDriveBackup {
                 val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw IllegalStateException(
                     when (status) {
-                        401 -> "Google Drive authorization expired. Connect your account again."
+                        401 -> throw DriveAuthorizationRequiredException("Google Drive authorization expired. Open OmniPocket and reconnect your Google account.")
                         403 -> "Google Drive denied app-data access. Check the Drive API and consent settings."
                         404 -> "That Google Drive backup no longer exists."
                         else -> "Google Drive request failed (HTTP $status).${detail.take(240)}"

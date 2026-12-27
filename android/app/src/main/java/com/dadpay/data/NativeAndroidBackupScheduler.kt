@@ -11,6 +11,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.GoogleAuthException
+import com.google.android.gms.auth.UserRecoverableAuthException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import java.security.KeyStore
 import java.util.concurrent.TimeUnit
@@ -64,6 +66,47 @@ object NativeBackupPassphraseVault {
 
 object NativeAndroidBackupScheduler {
     private const val UNIQUE_WORK = "omnipocket-google-drive-backup"
+    private const val STATUS_KEY = "last_status"
+    private const val SUCCESS_KEY = "last_success_at"
+
+    fun status(context: Context): String {
+        val prefs = context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE)
+        val status = prefs.getString(STATUS_KEY, null) ?: "No scheduled backup has run yet."
+        val successAt = prefs.getString(SUCCESS_KEY, null)
+        return if (successAt.isNullOrBlank()) status else "$status · Last success: $successAt"
+    }
+
+    fun markAuthorizationRestored(context: Context) {
+        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit()
+            .putString(STATUS_KEY, "Google authorization restored; next scheduled run will retry.")
+            .apply()
+    }
+
+    internal fun markAuthorizationRequired(context: Context) {
+        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit()
+            .putString(STATUS_KEY, "Action required: open OmniPocket and reconnect Google Drive.")
+            .apply()
+    }
+
+    internal fun markTransientFailure(context: Context) {
+        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit()
+            .putString(STATUS_KEY, "Temporary backup failure; Android will retry when conditions allow.")
+            .apply()
+    }
+
+    internal fun markPermanentFailure(context: Context, reason: String) {
+        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit()
+            .putString(STATUS_KEY, "Backup paused: $reason")
+            .apply()
+    }
+
+    internal fun markSuccess(context: Context) {
+        val now = java.time.Instant.now().toString()
+        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit()
+            .putString(STATUS_KEY, "Scheduled backup completed.")
+            .putString(SUCCESS_KEY, now)
+            .apply()
+    }
 
     fun schedule(context: Context, cadence: String) {
         require(cadence == "daily" || cadence == "weekly") { "Choose daily or weekly backups." }
@@ -81,7 +124,8 @@ object NativeAndroidBackupScheduler {
     fun disable(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
         NativeBackupPassphraseVault.clear(context)
-        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit().remove("cadence").apply()
+        context.getSharedPreferences("omnipocket_backup_schedule", Context.MODE_PRIVATE).edit()
+            .remove("cadence").putString(STATUS_KEY, "Automatic backups are off.").apply()
     }
 
     fun cadence(context: Context): String =
@@ -92,24 +136,47 @@ object NativeAndroidBackupScheduler {
 class NativeGoogleDriveBackupWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         return try {
-        val passphrase = NativeBackupPassphraseVault.read(applicationContext) ?: return Result.failure()
-        val account = GoogleSignIn.getLastSignedInAccount(applicationContext) ?: return Result.retry()
-        val accountHandle = account.account ?: return Result.retry()
-        val raw = NativeWealthRepository(applicationContext).readBackup() ?: return Result.success()
-        val token = GoogleAuthUtil.getToken(applicationContext, accountHandle, "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}")
-        val preferences = PreferencesRepository(applicationContext).exportBackupData()
-        val bundle = OmniPocketBackupBundle.create(raw, preferences)
-        val encrypted = OmniPocketBackupCrypto.encrypt(bundle, passphrase, java.time.Instant.now().toString())
-        NativeGoogleDriveBackup.upload(token, encrypted)
-        Result.success()
-    } catch (_: com.google.android.gms.auth.UserRecoverableAuthException) {
-        Result.retry()
-    } catch (_: java.io.IOException) {
-        Result.retry()
-    } catch (_: SecurityException) {
-        Result.retry()
-    } catch (_: Exception) {
-        Result.failure()
+            val passphrase = NativeBackupPassphraseVault.read(applicationContext)
+                ?: run {
+                    NativeAndroidBackupScheduler.markPermanentFailure(applicationContext, "backup passphrase is unavailable; reconfigure the schedule.")
+                    return Result.failure()
+                }
+            val account = GoogleSignIn.getLastSignedInAccount(applicationContext)
+                ?: run {
+                    NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
+                    return Result.failure()
+                }
+            val accountHandle = account.account
+                ?: run {
+                    NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
+                    return Result.failure()
+                }
+            val raw = NativeWealthRepository(applicationContext).readBackup() ?: return Result.success()
+            val token = GoogleAuthUtil.getToken(applicationContext, accountHandle, "oauth2:${NativeGoogleDriveBackup.APP_DATA_SCOPE}")
+            val preferences = PreferencesRepository(applicationContext).exportBackupData()
+            val bundle = OmniPocketBackupBundle.create(raw, preferences)
+            val encrypted = OmniPocketBackupCrypto.encrypt(bundle, passphrase, java.time.Instant.now().toString())
+            NativeGoogleDriveBackup.upload(token, encrypted)
+            NativeAndroidBackupScheduler.markSuccess(applicationContext)
+            Result.success()
+        } catch (_: UserRecoverableAuthException) {
+            NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
+            Result.failure()
+        } catch (_: GoogleAuthException) {
+            NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
+            Result.failure()
+        } catch (_: NativeGoogleDriveBackup.DriveAuthorizationRequiredException) {
+            NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
+            Result.failure()
+        } catch (_: java.io.IOException) {
+            NativeAndroidBackupScheduler.markTransientFailure(applicationContext)
+            Result.retry()
+        } catch (_: SecurityException) {
+            NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
+            Result.failure()
+        } catch (error: Exception) {
+            NativeAndroidBackupScheduler.markPermanentFailure(applicationContext, error.message ?: "unknown error.")
+            Result.failure()
+        }
     }
-}
 }

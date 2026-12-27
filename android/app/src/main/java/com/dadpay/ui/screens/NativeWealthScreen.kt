@@ -90,6 +90,7 @@ fun NativeWealthScreen(
     onRestoreDriveBackup: (String) -> Unit,
     onDisconnectDrive: () -> Unit,
     driveBackupCadence: String,
+    driveBackupStatus: String,
     onScheduleDriveBackup: (String) -> Unit,
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
@@ -503,7 +504,7 @@ private fun ImportContent(
         item {
             ImportCard(
                 title = "Automatic Android backups",
-                body = if (driveBackupCadence == "off") "Off. Choose a schedule to back up when the device has a network connection and battery is not low. Android protects the saved passphrase with its Keystore." else "Currently ${driveBackupCadence}. WorkManager runs with network and battery constraints; reconnect if authorization needs attention.",
+                body = if (driveBackupCadence == "off") "Off. Choose a schedule to back up when the device has a network connection and battery is not low. Android protects the saved passphrase with its Keystore. Status: ${driveBackupStatus}." else "Currently ${driveBackupCadence}. ${driveBackupStatus}. WorkManager runs with network and battery constraints; reconnect if authorization needs attention.",
                 action = if (driveBackupCadence == "off") "Set daily schedule" else "Change / disable schedule",
                 onClick = { onScheduleDriveBackup(if (driveBackupCadence == "off") "daily" else "choose") }
             )
