@@ -205,6 +205,9 @@
     const c=counts(data);
     return c.accounts+c.transactions+c.goals+c.recurringPayments+c.budgets+c.snapshots>0;
   }
+  function newestTransactionDate(data){
+    return Math.max(0,...(data.transactions||[]).map(item=>Date.parse(item.date||item.createdAt||item.timestamp||"")).filter(Number.isFinite));
+  }
   function renderRestoreComparison(localData,cloudData,createdAt){
     const panel=$("googleDriveRestoreComparison"),summary=$("googleDriveRestoreComparisonSummary");
     if(!panel||!summary)return;
@@ -215,10 +218,20 @@
       const detail=delta===0?"same count":(delta>0?"+":"")+delta+" on cloud";
       return item.label+": this device "+item.count+" · Drive "+target+" ("+detail+")";
     });
+    const localIds=new Set((localData.transactions||[]).map(item=>String(item.id)).filter(Boolean));
+    const cloudIds=new Set((cloudData.transactions||[]).map(item=>String(item.id)).filter(Boolean));
+    const localOnly=[...localIds].filter(id=>!cloudIds.has(id)).length;
+    const cloudOnly=[...cloudIds].filter(id=>!localIds.has(id)).length;
+    const localNewest=newestTransactionDate(localData),cloudNewest=newestTransactionDate(cloudData);
+    const localIsNewer=localNewest>cloudNewest;
     const created=createdAt?"Cloud snapshot created "+dateLabel(createdAt)+". ":"";
-    summary.textContent=created+(changed.length?changed.length+" collection count(s) differ. ":"Collection counts match. ")+rows.join("; ");
+    const transactionDiff="Transactions unique to this device: "+localOnly+"; unique to Drive: "+cloudOnly+". ";
+    const freshness=localNewest||cloudNewest?"Latest transaction: this device "+(localNewest?dateLabel(localNewest):"—")+" · Drive "+(cloudNewest?dateLabel(cloudNewest):"—")+". ":"";
+    const warning=localIsNewer||localOnly?"Warning: this device contains transaction history that is newer or absent in the selected cloud snapshot. Protect this device before restoring.":"No newer local transaction date was detected; differing records can still exist.";
+    summary.textContent=created+(changed.length?changed.length+" collection count(s) differ. ":"Collection counts match. ")+transactionDiff+freshness+warning+" "+rows.join("; ");
     panel.hidden=false;
-    panel.dataset.different=changed.length?"true":"false";
+    panel.dataset.different=changed.length||localOnly||cloudOnly?"true":"false";
+    panel.dataset.localNewer=localIsNewer?"true":"false";
   }
   async function reviewSelectedRestore(){
     const id=$("googleDriveRestorePoint")?.value;
