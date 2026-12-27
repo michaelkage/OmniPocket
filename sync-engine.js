@@ -210,7 +210,6 @@
           }else throw inserted.error;
         }
         revisions[entityKey(event.entity_type,event.entity_id)]=Number(event.revision);
-        cursor=Math.max(cursor,Number(sequence)||0);
         pending.shift();
         await saveMeta();
       }
@@ -220,7 +219,7 @@
     }catch(error){emit(error.message||"Cloud sync is temporarily unavailable. Changes remain queued on this device.","warning");}
     finally{busy=false;}
   }
-  async function captureLocalChanges(){
+  async function captureLocalChanges(shouldPush=true){
     if(!running||paused||!baseline||busy||!key)return;
     try{
       const current=snapshot(callbacks.getState()),events=makeDiff(baseline,current,revisions,pending);
@@ -229,7 +228,7 @@
       baseline=current;
       await saveMeta();
       emit(pending.length+" encrypted change(s) queued.",navigator.onLine?"normal":"warning");
-      pushPending();
+      if(shouldPush)pushPending();
     }catch(error){emit(error.message||"Could not queue local changes. Your ledger remains saved on this device.","warning");}
   }
   async function fetchInitialPage(){
@@ -241,7 +240,7 @@
     const local=callbacks.getState(),localExists=hasData(snapshot(local)),first=await fetchInitialPage();
     if(localExists&&first.length){
       paused=true;conflict={kind:"initial",reason:"Both this device and the cloud already contain data"};
-      emit("Initial sync paused: both locations contain financial data. Use the encrypted Google Drive restore workflow to choose a starting ledger before connecting sync.","warning");
+      emit("Initial sync paused: both locations contain financial data. Automatic merging is deliberately disabled; keep both copies intact until a dedicated merge/recovery flow is available.","warning");
       await saveMeta();return;
     }
     if(first.length&&!localExists){
@@ -280,11 +279,11 @@
     if(!meta.initialized)await initialSync();
     else{
       if(!baseline)baseline=snapshot(callbacks.getState());
+      await captureLocalChanges(false);
       await pullRemote();
-      await captureLocalChanges();
       await pushPending();
     }
-    if(!paused)await subscribe();
+    if(!paused){await subscribe();await pullRemote();}
     emit(paused?"Sync needs conflict review.":"Encrypted multi-device sync is active.",paused?"warning":"good");
   }
   async function start(options){
@@ -348,7 +347,7 @@
     if(lastStatus)window.dispatchEvent(new CustomEvent("omnipocket:sync-status",{detail:lastStatus}));
   }
   window.addEventListener("omnipocket:state-persisted",captureLocalChanges);
-  window.addEventListener("online",()=>{if(running){pullRemote();pushPending();}});
+  window.addEventListener("online",async()=>{if(running){await pullRemote();await pushPending();}});
   window.addEventListener("offline",()=>{if(running)emit("Offline. Local edits are saved and will sync when you reconnect.","warning");});
   window.OmniPocketSync={start,enable,signIn,pause,mount,encrypt,decrypt,snapshot,makeDiff,deriveKey};
 })();
