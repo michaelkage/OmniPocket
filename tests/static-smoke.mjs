@@ -215,7 +215,7 @@ const nativePreferencesRepo = fs.readFileSync("android/app/src/main/java/com/dad
 const nativeImportFlow = fs.readFileSync("android/app/src/main/java/com/dadpay/MainActivity.kt", "utf8");
 assert(nativePreferencesRepo.includes("fun validateBackupData(snapshot: JsonObject)"), "Android backup restore must pre-validate native preferences");
 assert(nativePreferencesRepo.includes("The backup contains invalid saved beneficiaries."), "Android backup restore must reject malformed beneficiary data");
-assert(nativeImportFlow.indexOf("repository.validateBackupData(nativePreferences)") < nativeImportFlow.indexOf("wealthRepository.saveBackupAndSync(ledgerBackup)"), "native preference validation must happen before replacing the Android ledger");
+assert(nativeImportFlow.indexOf("repository.validateBackupData(nativePreferences)") < nativeImportFlow.indexOf("commitBackupRestore(ledgerBackup, nativePreferences)"), "native preference validation must happen before coordinated Android restore");
 
 
 const nativeDrive = fs.readFileSync("android/app/src/main/java/com/dadpay/data/NativeGoogleDriveBackup.kt", "utf8");
