@@ -51,6 +51,8 @@ import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeWealthRepository
 import com.dadpay.data.NativeCloudSyncTransport
 import com.dadpay.data.NativeCloudSyncSessionVault
+import com.dadpay.data.NativeCloudSyncCoordinator
+import com.dadpay.data.OmniPocketDatabase
 import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
@@ -100,6 +102,8 @@ private fun OmniPocketApp() {
         )
     }
     val cloudSyncVault = remember { NativeCloudSyncSessionVault(context.applicationContext) }
+    val cloudSyncCoordinator = remember { NativeCloudSyncCoordinator(OmniPocketDatabase.getInstance(context.applicationContext), cloudSyncTransport) }
+    var cloudSyncUnlocked by remember { mutableStateOf(false) }
     var cloudSyncSession by remember { mutableStateOf<NativeCloudSyncTransport.Session?>(null) }
     var cloudSyncStatus by remember { mutableStateOf("Not connected on this device.") }
     var cloudSyncOtpPending by remember { mutableStateOf(false) }
@@ -153,11 +157,25 @@ private fun OmniPocketApp() {
             }
             refreshed.onSuccess { session ->
                 cloudSyncSession = session
-                cloudSyncStatus = "Signed in. Encrypted sync can be enabled when the native sync engine is connected."
+                cloudSyncStatus = "Signed in. Enter your Cloud Sync passphrase to unlock this device."
             }.onFailure {
                 cloudSyncStatus = "Saved session for " + (saved.email ?: "your account") + ". Reconnect when online to refresh authorization."
             }
         }
+    }
+
+    fun requestCloudSyncPassphrase(onSubmit: (String) -> Unit) {
+        val field = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "At least 12 characters"
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Unlock encrypted Cloud Sync")
+            .setMessage("Use the same passphrase on every device. It is never sent to Supabase or saved on this device.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unlock") { _, _ -> onSubmit(field.text.toString()) }
+            .show()
     }
 
     fun requestBackupPassphrase(title: String, onSubmit: (String) -> Unit) {
@@ -215,6 +233,16 @@ private fun OmniPocketApp() {
             .onFailure { error ->
                 Toast.makeText(context, "Local database mirror needs attention: ${error.message ?: "sync failed"}. Your JSON recovery copy is safe.", Toast.LENGTH_LONG).show()
             }
+        if (cloudSyncUnlocked) {
+            val sync = withContext(Dispatchers.IO) {
+                cloudSyncCoordinator.onLocalLedgerChanged(rawJson) { remote ->
+                    wealthRepository.saveBackupAndSync(remote)
+                    backupRaw = remote
+                }
+            }
+            cloudSyncStatus = sync.message
+            if (sync.paused) cloudSyncUnlocked = false
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -609,6 +637,38 @@ private fun OmniPocketApp() {
                 cloudSyncEmail = cloudSyncSession?.email,
                 cloudSyncStatus = cloudSyncStatus,
                 cloudSyncOtpPending = cloudSyncOtpPending,
+                cloudSyncUnlocked = cloudSyncUnlocked,
+                onUnlockCloudSync = {
+                    val signedIn = cloudSyncSession
+                    if (signedIn == null) {
+                        Toast.makeText(context, "Connect your email account first.", Toast.LENGTH_LONG).show()
+                    } else requestCloudSyncPassphrase { passphrase ->
+                        scope.launch {
+                            cloudSyncStatus = "Unlocking encrypted ledger…"
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    cloudSyncCoordinator.unlock(signedIn, passphrase, wealthRepository.readBackup()) { remote ->
+                                        wealthRepository.saveBackupAndSync(remote)
+                                        backupRaw = remote
+                                    }
+                                }
+                            }
+                            result.onSuccess { sync ->
+                                cloudSyncUnlocked = sync.active && !sync.paused
+                                cloudSyncStatus = sync.message
+                                if (sync.paused) Toast.makeText(context, sync.message, Toast.LENGTH_LONG).show()
+                            }.onFailure { error ->
+                                cloudSyncUnlocked = false
+                                cloudSyncStatus = error.message ?: "Could not unlock Cloud Sync."
+                            }
+                        }
+                    }
+                },
+                onPauseCloudSync = {
+                    cloudSyncCoordinator.pause()
+                    cloudSyncUnlocked = false
+                    cloudSyncStatus = "Cloud Sync paused. Local data and encrypted queued changes are preserved."
+                },
                 onRequestCloudSyncOtp = { email ->
                     scope.launch {
                         cloudSyncStatus = "Sending a sign-in code…"
@@ -637,7 +697,7 @@ private fun OmniPocketApp() {
                         result.onSuccess { session ->
                             cloudSyncSession = session
                             cloudSyncOtpPending = false
-                            cloudSyncStatus = "Signed in as " + (session.email ?: email) + ". Encrypted sync is ready for the next integration step."
+                            cloudSyncStatus = "Signed in as " + (session.email ?: email) + ". Enter your sync passphrase to unlock this device."
                             Toast.makeText(context, "OmniPocket Cloud Sync account connected.", Toast.LENGTH_LONG).show()
                         }.onFailure { error ->
                             cloudSyncStatus = error.message ?: "Email verification failed. Check the code and try again."
@@ -652,6 +712,8 @@ private fun OmniPocketApp() {
                             runCatching { current?.let(cloudSyncTransport::logout) }
                             cloudSyncVault.clear()
                         }
+                        cloudSyncCoordinator.pause()
+                        cloudSyncUnlocked = false
                         cloudSyncSession = null
                         cloudSyncOtpPending = false
                         cloudSyncStatus = "Disconnected. Encrypted cloud data remains in your account."
