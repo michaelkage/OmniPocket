@@ -2425,3 +2425,13 @@ body{background:var(--md-sys-color-background)}
 .google-drive-status{font-size:12px;color:var(--md-sys-color-on-surface-variant);margin:0}
 .google-drive-status[data-tone="warning"]{color:var(--md-sys-color-error)}
 @media(max-width:600px){.google-drive-actions>*{flex:1 1 140px}.google-drive-restore .google-drive-actions select{flex-basis:100%}}
+
+
+/* Google Drive recovery centre */
+.google-drive-recovery{display:grid;gap:10px;padding:14px;border:1px solid var(--md-sys-color-outline);border-radius:14px;background:var(--md-sys-color-surface-container-low)}
+.google-drive-recovery h3{margin:4px 0;font-size:16px}
+.google-drive-recovery p{margin:4px 0}
+.google-drive-health-state{font-size:13px;font-weight:700;line-height:1.5;padding:10px 12px;border-radius:10px;background:var(--md-sys-color-surface-container);color:var(--md-sys-color-on-surface)}
+.google-drive-health-state[data-tone="good"]{border-left:3px solid #26845b}
+.google-drive-health-state[data-tone="warning"]{border-left:3px solid var(--md-sys-color-error)}
+.google-drive-health-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12px;color:var(--md-sys-color-on-surface-variant)}
