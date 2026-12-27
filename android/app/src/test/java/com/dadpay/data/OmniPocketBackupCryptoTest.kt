@@ -29,7 +29,9 @@ class OmniPocketBackupCryptoTest {
     @Test
     fun rejectsMalformedEnvelopeDimensions() {
         val encrypted = OmniPocketBackupCrypto.encrypt("data", "correct horse battery staple", "2026-12-26T00:00:00Z")
-        val malformed = encrypted.replace(Regex("\\"iv\\":\\"[^\\"]+\\""), "\\"iv\\":\\"AQID\\"")
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(encrypted).jsonObject
+        val originalIv = root["iv"]?.jsonPrimitive?.content ?: error("Missing IV")
+        val malformed = encrypted.replace(originalIv, "AQID")
         assertThrows(IllegalArgumentException::class.java) {
             OmniPocketBackupCrypto.decrypt(malformed, "correct horse battery staple")
         }
