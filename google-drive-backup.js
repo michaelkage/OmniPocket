@@ -6,7 +6,7 @@
   const UPLOAD="https://www.googleapis.com/upload/drive/v3";
   const SCOPE="https://www.googleapis.com/auth/drive.appdata";
   const KEEP=10,MAX_BACKUP_BYTES=100*1024*1024;
-  let token="",tokenExpiresAt=0,tokenClient=null,busy=false,scriptPromise=null;
+  let token="",tokenExpiresAt=0,tokenClient=null,busy=false,scriptPromise=null,pendingRestore=null;
   const $=id=>document.getElementById(id);
   const integration=()=>{state.settings.integrations=state.settings.integrations||{};return state.settings.integrations;};
   const status=(message,error=false)=>{const el=$("googleDriveBackupStatus");if(el){el.textContent=message;el.dataset.tone=error?"warning":"neutral";}};
@@ -96,11 +96,11 @@
     const result=await drive("/files?spaces=appDataFolder&q="+q+"&pageSize=100&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,size)");
     return (result.files||[]).filter(file=>file.name?.startsWith("OmniPocket backup ")&&file.name.endsWith(".json"));
   }
-  async function uploadBackup(){
+  async function uploadBackup(snapshot=state){
     if(busy)throw new Error("A Drive operation is already running.");
     busy=true;
     try{
-      const data=structuredClone(state);
+      const data=structuredClone(snapshot);
       const envelope={format:"omnipocket.drive-backup",version:1,createdAt:new Date().toISOString(),data};
       const encrypted=await encryptBackup(envelope,backupPassphrase());
       const content=JSON.stringify(encrypted);
@@ -196,19 +196,77 @@
       status(error.message||"Backup verification failed.",true);
     }finally{busy=false;}
   }
+  const recoveryCollections=["accounts","transactions","goals","recurringPayments","budgets","snapshots"];
+  function restoreInventory(data){
+    const c=counts(data);
+    return recoveryCollections.map(key=>({key,label:key==="recurringPayments"?"Recurring schedules":key==="snapshots"?"Wealth snapshots":key[0].toUpperCase()+key.slice(1),count:c[key]||0}));
+  }
+  function localHasFinancialData(data){
+    const c=counts(data);
+    return c.accounts+c.transactions+c.goals+c.recurringPayments+c.budgets+c.snapshots>0;
+  }
+  function renderRestoreComparison(localData,cloudData,createdAt){
+    const panel=$("googleDriveRestoreComparison"),summary=$("googleDriveRestoreComparisonSummary");
+    if(!panel||!summary)return;
+    const local=restoreInventory(localData),cloud=restoreInventory(cloudData);
+    const changed=local.filter((item,index)=>item.count!==cloud[index].count);
+    const rows=local.map((item,index)=>{
+      const target=cloud[index].count,delta=target-item.count;
+      const detail=delta===0?"same count":(delta>0?"+":"")+delta+" on cloud";
+      return item.label+": this device "+item.count+" · Drive "+target+" ("+detail+")";
+    });
+    const created=createdAt?"Cloud snapshot created "+dateLabel(createdAt)+". ":"";
+    summary.textContent=created+(changed.length?changed.length+" collection count(s) differ. ":"Collection counts match. ")+rows.join("; ");
+    panel.hidden=false;
+    panel.dataset.different=changed.length?"true":"false";
+  }
+  async function reviewSelectedRestore(){
+    const id=$("googleDriveRestorePoint")?.value;
+    if(!id){status("Choose a backup to review.",true);return;}
+    if(busy)return;busy=true;pendingRestore=null;
+    const panel=$("googleDriveRestoreComparison");if(panel)panel.hidden=true;
+    try{
+      if(!token||tokenExpiresAt<=Date.now())await authorize();
+      status("Preparing a restore comparison…");
+      const downloaded=await downloadBackup(id);
+      const envelope=downloaded?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(downloaded,backupPassphrase()):downloaded;
+      const data=validateEnvelope(envelope),localSnapshot=structuredClone(state);
+      pendingRestore={id,data,localSnapshot,localFingerprint:JSON.stringify(localSnapshot),createdAt:envelope?.createdAt||downloaded?.createdAt||""};
+      renderRestoreComparison(localSnapshot,data,pendingRestore.createdAt);
+      status("Review the differences. Nothing has been changed yet.");
+    }catch(error){status(error.message||"Could not prepare restore preview.",true);}
+    finally{busy=false;}
+  }
   async function restoreSelected(){
-    const id=$("googleDriveRestorePoint")?.value;if(!id){status("Choose a backup to restore.",true);return;}
+    if(!pendingRestore){status("Review a restore point before confirming it.",true);return;}
     if(busy)return;busy=true;
     try{
       if(!token||tokenExpiresAt<=Date.now())await authorize();
-      const downloaded=await downloadBackup(id);
-      const envelope=downloaded?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(downloaded,backupPassphrase()):downloaded;
-      const data=validateEnvelope(envelope),c=counts(data);
-      const summary="Restore this OmniPocket backup?\n\n"+c.accounts+" accounts\n"+c.transactions+" transactions\n"+c.goals+" goals\n"+c.recurringPayments+" recurring schedules\n"+c.budgets+" budgets\n"+c.snapshots+" wealth snapshots\n\nThis replaces the current local ledger on this device. Export a current backup first if you may need it. Pending provider/outbox jobs are not restored, to prevent accidental duplicate financial actions.";
-      if(!window.confirm(summary)){status("Restore cancelled.");return;}
-      const migrated=migrateState(data);
+      if(JSON.stringify(state)!==pendingRestore.localFingerprint){
+        pendingRestore=null;
+        const panel=$("googleDriveRestoreComparison");if(panel)panel.hidden=true;
+        throw new Error("Your local ledger changed after the preview. Review the restore again so the comparison includes your latest data.");
+      }
+      const localSnapshot=pendingRestore.localSnapshot;
+      const targetData=pendingRestore.data;
+      const targetId=pendingRestore.id;
+      if(localHasFinancialData(localSnapshot)){
+        status("Saving an encrypted recovery point for this device before replacing anything…");
+        await uploadBackup(localSnapshot);
+        if(JSON.stringify(state)!==pendingRestore.localFingerprint){
+          pendingRestore=null;
+          throw new Error("New local activity was detected while the recovery point was uploading. Nothing was restored; review again.");
+        }
+      }
+      const latest=await downloadBackup(targetId);
+      const envelope=latest?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(latest,backupPassphrase()):latest;
+      const verified=validateEnvelope(envelope);
+      if(JSON.stringify(verified)!==JSON.stringify(targetData))throw new Error("The selected cloud snapshot changed after preview. Review it again before restoring.");
+      const migrated=migrateState(verified);
       await storage.save(migrated);
-      state=migrated;render();status("Backup restored locally. Reloading OmniPocket…");
+      state=migrated;pendingRestore=null;
+      const panel=$("googleDriveRestoreComparison");if(panel)panel.hidden=true;
+      render();status("Restore complete. Your previous device data was saved as an encrypted Drive recovery point. Reloading…");
       setTimeout(()=>location.reload(),400);
     }catch(error){status(error.message||"Restore failed.",true);}
     finally{busy=false;}
@@ -233,7 +291,10 @@
     $("googleDriveReconnect")?.addEventListener("click",async()=>{try{await authorize();status("Google Drive reconnected.");await renderBackups();await maybeAutomaticBackup();}catch(e){status(e.message,true);}});
     $("googleDriveBackupNow")?.addEventListener("click",backupNow);
     $("googleDriveRefresh")?.addEventListener("click",renderBackups);
-    $("googleDriveRestore")?.addEventListener("click",restoreSelected);
+    $("googleDriveRestore")?.addEventListener("click",reviewSelectedRestore);
+    $("googleDriveRestoreConfirm")?.addEventListener("click",restoreSelected);
+    $("googleDriveRestoreCancel")?.addEventListener("click",()=>{pendingRestore=null;const panel=$("googleDriveRestoreComparison");if(panel)panel.hidden=true;status("Restore cancelled. Your local data is unchanged.");});
+    $("googleDriveRestorePoint")?.addEventListener("change",()=>{pendingRestore=null;const panel=$("googleDriveRestoreComparison");if(panel)panel.hidden=true;});
     $("googleDriveVerify")?.addEventListener("click",verifySelectedBackup);
     $("googleDriveClientId")?.addEventListener("change",()=>{integration().googleDriveClientId=$("googleDriveClientId").value.trim();saveState();token="";tokenClient=null;});
     $("googleDriveSchedule")?.addEventListener("change",()=>{integration().googleDriveAutoBackup=$("googleDriveSchedule").value;saveState();status("Automatic backup schedule saved.");});
@@ -246,6 +307,6 @@
     setInterval(maybeAutomaticBackup,60000);
     if(connected())autoAuthorize();
   }
-  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,verifySelectedBackup,renderRecoveryHealth,validateEnvelope,encryptBackup,decryptBackup};
+  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,reviewSelectedRestore,restoreSelected,verifySelectedBackup,renderRecoveryHealth,validateEnvelope,encryptBackup,decryptBackup};
   window.addEventListener("omnipocket:ready",()=>setTimeout(install,0),{once:true});
 })();

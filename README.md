@@ -104,3 +104,8 @@ Android and web Google Drive backup safety, authorization recovery and restore r
 
 
 The web Google Drive panel includes a recovery-readiness view with snapshot freshness and an on-demand integrity check for a selected backup. Verification decrypts and validates the backup without modifying local data; restore remains a separate, explicitly confirmed operation. Drive downloads validate file metadata and enforce a 100 MiB transfer ceiling.
+
+
+### Cross-device restore protection
+
+Before a web/PWA restore replaces a non-empty device ledger, OmniPocket now shows a local-versus-cloud collection comparison and requires a separate confirmation. It first uploads the current device state as another encrypted Drive recovery point, then checks that the local ledger and selected cloud snapshot have not changed since review. If either has changed, or the protective upload fails, restore stops without replacing local data. This is a recovery safeguard, not an automatic merge or live synchronization; collection counts are a high-level inventory, and users should verify the exact snapshot before confirming. Pending provider/outbox work remains excluded.

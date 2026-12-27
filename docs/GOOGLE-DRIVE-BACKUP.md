@@ -55,3 +55,8 @@ Android Drive history and retention now accept only files named with the OmniPoc
 ### Backup recovery centre (web/PWA)
 
 The Settings → Google Drive panel now reports cloud snapshot count and the newest Drive modification time, with freshness warnings based on the selected daily or weekly schedule. Restore downloads first verify Drive file name, MIME type and metadata, and enforce a 100 MiB transfer ceiling. **Verify selected backup** downloads the chosen restore point, decrypts it when encrypted, and validates the OmniPocket data collections and record limits without changing local data. A successful integrity check is distinct from restore: the user must still choose **Review & restore** and explicitly confirm replacement.
+
+
+## Cross-device restore conflict protection
+
+The web/PWA restore flow compares account, transaction, goal, recurring-schedule, budget and wealth-snapshot counts on the current device against the selected Drive snapshot. The comparison is deliberately described as an inventory rather than a merge: OmniPocket does not attempt to reconcile concurrent edits or deduplicate transactions across devices. A restore candidate remains in memory only until confirmation. Before replacing non-empty local data, OmniPocket uploads that exact local snapshot as an encrypted recovery point using the same passphrase. The restore aborts if the protection upload fails, local state changes after preview, or the selected cloud snapshot no longer matches the reviewed candidate. Only then is the cloud payload migrated and saved. Pending provider/outbox jobs and credentials remain excluded.
