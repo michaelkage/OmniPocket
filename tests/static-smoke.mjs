@@ -238,3 +238,13 @@ assert.match(nativeMain, /Review backup before replacing data/);
 assert.match(nativeMain, /Replace & restore/);
 assert.match(nativeMain, /Review restore before replacing data/);
 assert.match(nativeMain, /revokeAccess\(\)/);
+
+
+const driveDocs = fs.readFileSync("docs/GOOGLE-DRIVE-BACKUP.md", "utf8");
+assert.match(driveDocs, /Daily and weekly background backups are implemented with unique WorkManager periodic work/);
+assert.doesNotMatch(driveDocs, /Automatic\/background Android sync is not enabled/);
+assert.match(nativeMain, /NativeBackupPassphraseVault\.save\(context, passphrase\)/);
+assert.match(nativeMain, /NativeAndroidBackupScheduler\.schedule\(context, cadence\)/);
+assert.match(nativeMain, /NativeAndroidBackupScheduler\.disable\(context\)/);
+assert.match(nativeMain, /NativeGoogleDriveBackup\.list\(token\)/);
+assert.match(nativeMain, /repository\.validateBackupData\(prefs\)/);
