@@ -272,7 +272,10 @@ assert.match(nativeDrive, /name\.startsWith\("OmniPocket-"\)/);
 assert.match(nativeMain, /Review backup before replacing data/);
 const nativeCrypto = fs.readFileSync("android/app/src/main/java/com/dadpay/data/OmniPocketBackupCrypto.kt", "utf8");
 assert.match(nativeCrypto, /MAX_CIPHERTEXT_BYTES/);
-assert.match(nativeRestoreTests, /decryptsWebCryptoInteroperabilityFixture/);
-assert.match(nativeRestoreTests, /rejectsMalformedEnvelopeDimensions/);
+const nativeCryptoTests = fs.readFileSync("android/app/src/test/java/com/dadpay/data/OmniPocketBackupCryptoTest.kt", "utf8");
+assert.match(nativeCryptoTests, /decryptsWebCryptoInteroperabilityFixture/);
+assert.match(nativeCryptoTests, /rejectsMalformedEnvelopeDimensions/);
+assert.match(nativeDrive, /isManagedBackupName/);
+assert.match(fs.readFileSync("android/app/src/test/java/com/dadpay/data/NativeGoogleDriveBackupTest.kt", "utf8"), /historyAndRetentionIgnoreUnmanagedAppDataFiles/);
 assert.match(driveBackup, /ciphertext\.length>100\*1024\*1024/);
 
