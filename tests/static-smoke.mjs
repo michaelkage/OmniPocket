@@ -267,3 +267,12 @@ assert.match(nativeMain, /driveBackupStatus = driveBackupStatus/);
 
 assert.match(nativeRestoreCoordinator, /withContext\(NonCancellable\)/);
 assert.match(nativeRestoreTests, /cancellationStillRunsRollbackBeforePropagating/);
+assert.match(nativeDrive, /isManagedBackupName/);
+assert.match(nativeDrive, /name\.startsWith\("OmniPocket-"\)/);
+assert.match(nativeMain, /Review backup before replacing data/);
+const nativeCrypto = fs.readFileSync("android/app/src/main/java/com/dadpay/data/OmniPocketBackupCrypto.kt", "utf8");
+assert.match(nativeCrypto, /MAX_CIPHERTEXT_BYTES/);
+assert.match(nativeRestoreTests, /decryptsWebCryptoInteroperabilityFixture/);
+assert.match(nativeRestoreTests, /rejectsMalformedEnvelopeDimensions/);
+assert.match(driveBackup, /ciphertext\.length>100\*1024\*1024/);
+
