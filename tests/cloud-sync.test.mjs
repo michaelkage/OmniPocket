@@ -5,7 +5,8 @@ import { webcrypto } from "node:crypto";
 
 const source=fs.readFileSync("sync-engine.js","utf8");
 const window={addEventListener(){},dispatchEvent(){}};
-const context={window,crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,Map,Set,JSON,Math,Date,String,Number,Array,Object,RegExp,Error,Promise,console,btoa,atob,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}}};
+const document={addEventListener(){},getElementById(){return null;}};
+const context={window,document,crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,Map,Set,JSON,Math,Date,String,Number,Array,Object,RegExp,Error,Promise,console,btoa,atob,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}}};
 vm.runInNewContext(source,context);
 const api=window.OmniPocketSync;
 assert.ok(api);
