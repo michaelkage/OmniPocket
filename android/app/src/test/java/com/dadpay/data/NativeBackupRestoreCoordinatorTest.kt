@@ -38,4 +38,22 @@ class NativeBackupRestoreCoordinatorTest {
         assertEquals("Restore failed and one or more rollback steps also failed. Keep this device unchanged and contact support before retrying.", failure.message)
         assertEquals("commit failed", failure.cause?.message)
     }
+
+    @Test
+    fun cancellationStillRunsRollbackBeforePropagating() = runBlocking {
+        val events = mutableListOf<String>()
+        val failure = assertThrows(java.util.concurrent.CancellationException::class.java) {
+            runBlocking {
+                NativeBackupRestoreCoordinator.apply(
+                    applyPreferences = { events += "new-preferences" },
+                    applyLedger = { throw java.util.concurrent.CancellationException("cancelled") },
+                    rollbackPreferences = { events += "old-preferences" },
+                    rollbackLedger = { events += "old-ledger" }
+                )
+            }
+        }
+        assertEquals("cancelled", failure.message)
+        assertEquals(listOf("new-preferences", "old-ledger", "old-preferences"), events)
+    }
+
 }

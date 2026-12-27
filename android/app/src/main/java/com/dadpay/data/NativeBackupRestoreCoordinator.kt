@@ -1,5 +1,8 @@
 package com.dadpay.data
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
 /**
  * Coordinates restore across DataStore and the local ledger/Room mirror.
  * Each store has its own transaction boundary, so failures trigger compensating
@@ -16,8 +19,10 @@ internal object NativeBackupRestoreCoordinator {
             applyPreferences()
             applyLedger()
         } catch (failure: Throwable) {
-            runCatching { rollbackLedger() }.exceptionOrNull()?.let(failure::addSuppressed)
-            runCatching { rollbackPreferences() }.exceptionOrNull()?.let(failure::addSuppressed)
+            withContext(NonCancellable) {
+                runCatching { rollbackLedger() }.exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { rollbackPreferences() }.exceptionOrNull()?.let(failure::addSuppressed)
+            }
             if (failure.suppressed.isNotEmpty()) {
                 throw IllegalStateException(
                     "Restore failed and one or more rollback steps also failed. Keep this device unchanged and contact support before retrying.",

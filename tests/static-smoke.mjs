@@ -264,3 +264,6 @@ assert.match(androidDriveScheduler, /catch \(_: UserRecoverableAuthException\)/)
 assert.match(androidDriveScheduler, /Result\.failure\(\)/);
 assert.match(nativeDrive, /class DriveAuthorizationRequiredException/);
 assert.match(nativeMain, /driveBackupStatus = driveBackupStatus/);
+
+assert.match(nativeRestoreCoordinator, /withContext\(NonCancellable\)/);
+assert.match(nativeRestoreTests, /cancellationStillRunsRollbackBeforePropagating/);
