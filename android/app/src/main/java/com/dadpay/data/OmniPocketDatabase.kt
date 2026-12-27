@@ -99,7 +99,7 @@ data class CloudSyncPendingEventRecord(
     val entityId: String,
     val revision: Long,
     val operation: String,
-    val encryptedPayloadJson: String,
+    val encryptedPayloadJson: String?,
     val createdAt: Long,
     val attempts: Int = 0,
     val lastError: String? = null
@@ -270,7 +270,7 @@ abstract class OmniPocketDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS cloud_sync_pending_events (" +
                         "id TEXT NOT NULL, deviceId TEXT NOT NULL, entityType TEXT NOT NULL, " +
                         "entityId TEXT NOT NULL, revision INTEGER NOT NULL, operation TEXT NOT NULL, " +
-                        "encryptedPayloadJson TEXT NOT NULL, createdAt INTEGER NOT NULL, " +
+                        "encryptedPayloadJson TEXT, createdAt INTEGER NOT NULL, " +
                         "attempts INTEGER NOT NULL, lastError TEXT, PRIMARY KEY(id))"
                 )
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_sync_pending_events_createdAt ON cloud_sync_pending_events(createdAt)")

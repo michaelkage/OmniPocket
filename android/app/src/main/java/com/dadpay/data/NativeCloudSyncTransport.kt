@@ -4,7 +4,6 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.util.Base64
 import java.nio.charset.StandardCharsets
 import kotlinx.serialization.json.Json
@@ -22,6 +21,10 @@ import kotlinx.serialization.json.put
  * It uses only the publishable key and the end-user access token; service-role
  * credentials are never shipped to the app.
  */
+class CloudSyncHttpException(val status: Int, val code: String?, override val message: String) : IllegalStateException(message)
+
+class NativeCloudSyncConflictException(message: String) : IllegalStateException(message)
+
 class NativeCloudSyncTransport(
     private val projectUrl: String,
     private val publishableKey: String
@@ -117,7 +120,7 @@ class NativeCloudSyncTransport(
         }
     }
 
-    fun insertChange(session: Session, change: Change, encryptedPayload: String?) {
+    fun insertChange(session: Session, change: Change, encryptedPayload: String?): Long {
         val payload = encryptedPayload?.let { Json.parseToJsonElement(it) }
         val row = buildJsonObject {
             put("id", change.id); put("user_id", session.userId); put("device_id", change.deviceId)
@@ -125,7 +128,31 @@ class NativeCloudSyncTransport(
             put("revision", change.revision); put("operation", change.operation)
             if (payload != null) put("payload", payload) else put("payload", kotlinx.serialization.json.JsonNull)
         }
-        request("POST", "/rest/v1/omni_sync_changes", session.accessToken, JsonArray(listOf(row)), prefer = "return=minimal")
+        return try {
+            val inserted = request(
+                "POST", "/rest/v1/omni_sync_changes?select=id,seq", session.accessToken,
+                JsonArray(listOf(row)), prefer = "return=representation"
+            ).jsonArray.single().jsonObject
+            inserted.getValue("seq").jsonPrimitive.content.toLong()
+        } catch (error: CloudSyncHttpException) {
+            if (error.code != "23505") throw error
+            // A retry after a lost response is idempotent only when the same event
+            // ID already exists with identical event metadata and ciphertext.
+            val existing = request(
+                "GET",
+                "/rest/v1/omni_sync_changes?select=id,seq,device_id,entity_type,entity_id,revision,operation,payload&id=eq.${change.id}&limit=1",
+                session.accessToken
+            ).jsonArray.firstOrNull()?.jsonObject
+                ?: throw NativeCloudSyncConflictException("Another device committed this record revision first. Sync is paused to protect both copies.")
+            val same = existing["device_id"]?.jsonPrimitive?.content == change.deviceId &&
+                existing["entity_type"]?.jsonPrimitive?.content == change.entityType &&
+                existing["entity_id"]?.jsonPrimitive?.content == change.entityId &&
+                existing["revision"]?.jsonPrimitive?.content?.toLongOrNull() == change.revision &&
+                existing["operation"]?.jsonPrimitive?.content == change.operation &&
+                existing["payload"]?.toString() == (payload?.toString() ?: "null")
+            if (!same) throw NativeCloudSyncConflictException("The event ID already exists with different content. Sync is paused to protect your data.")
+            existing.getValue("seq").jsonPrimitive.content.toLong()
+        }
     }
 
     private fun sessionFrom(root: JsonObject): Session {
@@ -160,8 +187,10 @@ class NativeCloudSyncTransport(
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.use { input -> BufferedReader(InputStreamReader(input, StandardCharsets.UTF_8)).readText() }.orEmpty()
             if (code !in 200..299) {
-                val detail = runCatching { Json.parseToJsonElement(raw).jsonObject["message"]?.jsonPrimitive?.content }.getOrNull()
-                throw IllegalStateException(detail ?: "Cloud Sync request failed (HTTP $code).")
+                val errorJson = runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                val detail = errorJson?.get("message")?.jsonPrimitive?.content
+                val errorCode = errorJson?.get("code")?.jsonPrimitive?.content
+                throw CloudSyncHttpException(code, errorCode, detail ?: "Cloud Sync request failed (HTTP $code).")
             }
             return if (raw.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(raw)
         } finally { connection.disconnect() }

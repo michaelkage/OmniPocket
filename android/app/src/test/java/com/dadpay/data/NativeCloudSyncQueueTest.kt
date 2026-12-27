@@ -58,13 +58,7 @@ class NativeCloudSyncQueueTest {
                 NativeCloudSyncCrypto.aad(userId, "transactions", "tx-1", 1L, "upsert")
             )
         )
-        assertEquals(
-            "null",
-            NativeCloudSyncCrypto.decrypt(
-                second.encryptedPayloadJson, key,
-                NativeCloudSyncCrypto.aad(userId, "transactions", "tx-1", 2L, "delete")
-            )
-        )
+        assertEquals(null, second.encryptedPayloadJson)
         assertEquals(2, queue.pendingCount())
         assertEquals(2, queue.pendingForEntity("transactions", "tx-1").size)
     }

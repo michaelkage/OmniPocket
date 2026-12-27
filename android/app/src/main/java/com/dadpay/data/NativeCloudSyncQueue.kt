@@ -43,8 +43,10 @@ class NativeCloudSyncQueue(private val database: OmniPocketDatabase) {
             val revisionKey = revisionKey(entityType, entityId)
             val previous = database.metadata().get(revisionKey)?.valueJson?.toLongOrNull() ?: 0L
             val revision = previous + 1L
-            val aad = NativeCloudSyncCrypto.aad(userId, entityType, entityId, revision, operation)
-            val envelope = NativeCloudSyncCrypto.encrypt(plaintext, key, aad).json().toString()
+            val envelope = if (operation == "upsert") {
+                val aad = NativeCloudSyncCrypto.aad(userId, entityType, entityId, revision, operation)
+                NativeCloudSyncCrypto.encrypt(plaintext, key, aad).json().toString()
+            } else null
             val record = CloudSyncPendingEventRecord(
                 id = eventId,
                 deviceId = deviceId,
