@@ -33,10 +33,13 @@
   async function decryptBackup(envelope,passphrase){
     if(envelope?.format!=="omnipocket.drive-backup-encrypted")return envelope;
     if(envelope.version!==1||envelope.kdf!=="PBKDF2-SHA-256"||envelope.cipher!=="AES-256-GCM"||!Number.isInteger(envelope.iterations)||envelope.iterations<200000||envelope.iterations>1000000)throw new Error("This encrypted backup uses an unsupported or unsafe format.");
+    let salt,iv,ciphertext;
+    try{salt=base64ToBytes(envelope.salt);iv=base64ToBytes(envelope.iv);ciphertext=base64ToBytes(envelope.ciphertext);}catch{throw new Error("This encrypted backup is damaged or incomplete.");}
+    if(typeof envelope.createdAt!=="string"||!envelope.createdAt.trim()||salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>100*1024*1024)throw new Error("This encrypted backup is damaged or exceeds the safe restore limit.");
     try{
       const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
-      const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:base64ToBytes(envelope.salt),iterations:envelope.iterations},material,{name:"AES-GCM",length:256},false,["decrypt"]);
-      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:base64ToBytes(envelope.iv)},key,base64ToBytes(envelope.ciphertext));
+      const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:envelope.iterations},material,{name:"AES-GCM",length:256},false,["decrypt"]);
+      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,ciphertext);
       return JSON.parse(new TextDecoder().decode(plaintext));
     }catch(error){throw new Error("Could not decrypt this backup. Check the passphrase; OmniPocket cannot recover a forgotten passphrase.");}
   }
