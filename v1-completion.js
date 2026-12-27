@@ -49,6 +49,12 @@
       const client=state.settings.integrations?.googleDriveClientId||"";
       panel.querySelector("#googleDriveClientId").value=client;
     }
+    if(!$("omniCloudSyncPanel")){
+      const panel=document.createElement("section");panel.id="omniCloudSyncPanel";panel.className="surface omni-cloud-sync-panel";
+      panel.innerHTML='<div class="google-drive-head"><div><span class="eyebrow">PRIVATE MULTI-DEVICE WORKSPACE</span><h2>OmniPocket Cloud Sync</h2><p class="muted">Keep your ledger consistent across devices with encrypted, incremental updates. Your sync passphrase is never stored.</p></div><span class="material-symbols-outlined google-drive-icon" aria-hidden="true">sync</span></div><div id="omniCloudSyncIdentity" class="google-drive-state">Checking account…</div><label>Email address<input id="omniCloudSyncEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><div class="google-drive-actions"><button type="button" id="omniCloudSyncSignIn" class="primary">Link / sign in with email</button></div><p class="muted">Use the same email on every device. On an anonymous first device, OmniPocket links that existing local session so your current bank connections remain attached. On another device, sign in to the same email account.</p><label>Sync encryption passphrase<input id="omniCloudSyncPassphrase" type="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters"></label><p class="muted">Choose a strong passphrase and enter the same one on every device. Ledger changes are encrypted on-device with AES-256-GCM before they reach Supabase. Losing this passphrase means synced records cannot be decrypted.</p><div class="google-drive-actions"><button type="button" id="omniCloudSyncEnable" class="primary">Enable / unlock encrypted sync</button><button type="button" id="omniCloudSyncPause">Pause on this device</button></div><div id="omniCloudSyncStatus" class="google-drive-health-state" role="status" aria-live="polite">Sync is off. Your local ledger is unchanged.</div><div id="omniCloudSyncMeta" class="google-drive-health-meta"><span>Device: this device</span><span>Last sync: —</span></div></section>';
+      settings.parentElement.insertBefore(panel,settings);
+      window.OmniPocketSync?.mount();
+    }
     if(!$("accountSecurityButton")){
       const b=document.createElement("button"); b.id="accountSecurityButton"; b.textContent="Account & session"; b.onclick=openSecuritySettings; settings.appendChild(b);
     }

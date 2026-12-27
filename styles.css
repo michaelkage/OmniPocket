@@ -2435,3 +2435,14 @@ body{background:var(--md-sys-color-background)}
 .google-drive-health-state[data-tone="good"]{border-left:3px solid #26845b}
 .google-drive-health-state[data-tone="warning"]{border-left:3px solid var(--md-sys-color-error)}
 .google-drive-health-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12px;color:var(--md-sys-color-on-surface-variant)}
+
+
+/* End-to-end encrypted multi-device sync */
+.omni-cloud-sync-panel{padding:20px;margin:18px 0;display:grid;gap:13px}
+.omni-cloud-sync-panel h2{margin:5px 0;font-size:20px}
+.omni-cloud-sync-panel label{display:grid;gap:7px;font-size:13px}
+.omni-cloud-sync-panel input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--md-sys-color-outline);border-radius:12px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
+.omni-cloud-sync-panel button{border:1px solid var(--md-sys-color-outline);border-radius:12px;padding:10px 14px;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface)}
+.omni-cloud-sync-panel button.primary{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary);border-color:transparent}
+.omni-cloud-sync-panel .google-drive-health-state[data-tone="warning"]{border-left:3px solid var(--md-sys-color-error)}
+.omni-cloud-sync-panel .google-drive-health-state[data-tone="good"]{border-left:3px solid #26845b}
