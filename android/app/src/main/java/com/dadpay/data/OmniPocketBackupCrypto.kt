@@ -16,6 +16,7 @@ object OmniPocketBackupCrypto {
     const val ITERATIONS = 310_000
     private const val KEY_BITS = 256
     private const val GCM_TAG_BITS = 128
+    private const val MAX_CIPHERTEXT_BYTES = 100 * 1024 * 1024
 
     fun encrypt(plaintext: String, passphrase: String, createdAt: String): String {
         require(passphrase.length >= 12) { "Use a backup passphrase of at least 12 characters." }
@@ -42,12 +43,19 @@ object OmniPocketBackupCrypto {
         require(root["kdf"]?.jsonPrimitive?.content == "PBKDF2-SHA-256" && root["cipher"]?.jsonPrimitive?.content == "AES-256-GCM") {
             "Unsupported backup encryption algorithm."
         }
+        require(root["createdAt"]?.jsonPrimitive?.content?.isNotBlank() == true) { "Backup creation time is missing." }
         fun decoded(key: String) = Base64.getDecoder().decode(root[key]?.jsonPrimitive?.content ?: error("Backup is missing $key."))
+        val salt = decoded("salt")
+        val iv = decoded("iv")
+        val ciphertext = decoded("ciphertext")
+        require(salt.size == 16) { "Backup encryption salt is invalid." }
+        require(iv.size == 12) { "Backup encryption nonce is invalid." }
+        require(ciphertext.size in 16..MAX_CIPHERTEXT_BYTES) { "Backup ciphertext is empty or exceeds the safe restore limit." }
         return try {
-            val key = deriveKey(passphrase, decoded("salt"), iterations)
+            val key = deriveKey(passphrase, salt, iterations)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, decoded("iv")))
-            String(cipher.doFinal(decoded("ciphertext")), Charsets.UTF_8)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (_: Exception) {
             throw IllegalArgumentException("Could not decrypt this backup. Check the passphrase; OmniPocket cannot recover a forgotten passphrase.")
         }
