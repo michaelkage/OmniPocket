@@ -50,3 +50,8 @@ Restore spans Android DataStore preferences and the local JSON/Room ledger, whic
 Encrypted backup envelopes are validated before key derivation: the KDF and cipher identifiers, iteration bounds, creation timestamp, 16-byte salt, 12-byte AES-GCM nonce and authentication-tag-bearing ciphertext length must all be valid. Web and Android reject damaged or oversized encrypted payloads before restore; the encrypted payload is capped at 100 MiB. AES-GCM authentication detects tampering before any ledger data is accepted. Android's unit suite includes a fixed Web Crypto-generated ciphertext fixture, so the native decryptor is checked against the actual browser-side PBKDF2-SHA-256/AES-256-GCM format rather than only testing its own encrypt/decrypt round trip.
 
 Android Drive history and retention now accept only files named with the OmniPocket backup prefix and .json suffix. This prevents cleanup from deleting unrelated files that might share the private application-data folder.
+
+
+### Backup recovery centre (web/PWA)
+
+The Settings → Google Drive panel now reports cloud snapshot count and the newest Drive modification time, with freshness warnings based on the selected daily or weekly schedule. **Verify selected backup** downloads the chosen restore point, decrypts it when encrypted, and validates the OmniPocket data collections and record limits without changing local data. A successful integrity check is distinct from restore: the user must still choose **Review & restore** and explicitly confirm replacement.
