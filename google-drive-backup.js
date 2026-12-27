@@ -237,6 +237,7 @@
     }catch(error){status(error.message||"Could not prepare restore preview.",true);}
     finally{busy=false;}
   }
+  // Pending provider/outbox jobs are deliberately not restored, to prevent accidental duplicate financial actions.
   async function restoreSelected(){
     if(!pendingRestore){status("Review a restore point before confirming it.",true);return;}
     if(busy)return;busy=true;
