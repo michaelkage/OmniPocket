@@ -2,6 +2,8 @@ package com.dadpay.data
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
@@ -84,6 +86,23 @@ data class OutboxRecord(
     val payloadJson: String,
     val status: String,
     val createdAt: Long
+)
+
+@Entity(
+    tableName = "cloud_sync_pending_events",
+    indices = [Index("createdAt"), Index(value = ["entityType", "entityId"])]
+)
+data class CloudSyncPendingEventRecord(
+    @PrimaryKey val id: String,
+    val deviceId: String,
+    val entityType: String,
+    val entityId: String,
+    val revision: Long,
+    val operation: String,
+    val encryptedPayloadJson: String,
+    val createdAt: Long,
+    val attempts: Int = 0,
+    val lastError: String? = null
 )
 
 @Dao
@@ -191,6 +210,33 @@ interface OutboxRecordDao {
     suspend fun deleteAll()
 }
 
+@Dao
+interface CloudSyncPendingEventDao {
+    @Query("SELECT * FROM cloud_sync_pending_events ORDER BY createdAt, id LIMIT :limit")
+    suspend fun pending(limit: Int): List<CloudSyncPendingEventRecord>
+
+    @Query("SELECT * FROM cloud_sync_pending_events WHERE id = :id LIMIT 1")
+    suspend fun find(id: String): CloudSyncPendingEventRecord?
+
+    @Query("SELECT * FROM cloud_sync_pending_events WHERE entityType = :entityType AND entityId = :entityId ORDER BY revision")
+    suspend fun forEntity(entityType: String, entityId: String): List<CloudSyncPendingEventRecord>
+
+    @Query("SELECT COUNT(*) FROM cloud_sync_pending_events")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(record: CloudSyncPendingEventRecord)
+
+    @Query("UPDATE cloud_sync_pending_events SET attempts = attempts + 1, lastError = :message WHERE id = :id")
+    suspend fun recordFailure(id: String, message: String)
+
+    @Query("DELETE FROM cloud_sync_pending_events WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM cloud_sync_pending_events")
+    suspend fun deleteAll()
+}
+
 @Database(
     entities = [
         AccountRecord::class,
@@ -200,9 +246,10 @@ interface OutboxRecordDao {
         RecurringTransactionRecord::class,
         SnapshotRecord::class,
         MetadataRecord::class,
-        OutboxRecord::class
+        OutboxRecord::class,
+        CloudSyncPendingEventRecord::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class OmniPocketDatabase : RoomDatabase() {
@@ -214,8 +261,22 @@ abstract class OmniPocketDatabase : RoomDatabase() {
     abstract fun snapshots(): SnapshotRecordDao
     abstract fun metadata(): MetadataRecordDao
     abstract fun outbox(): OutboxRecordDao
+    abstract fun cloudSyncPendingEvents(): CloudSyncPendingEventDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS cloud_sync_pending_events (" +
+                        "id TEXT NOT NULL, deviceId TEXT NOT NULL, entityType TEXT NOT NULL, " +
+                        "entityId TEXT NOT NULL, revision INTEGER NOT NULL, operation TEXT NOT NULL, " +
+                        "encryptedPayloadJson TEXT NOT NULL, createdAt INTEGER NOT NULL, " +
+                        "attempts INTEGER NOT NULL, lastError TEXT, PRIMARY KEY(id))"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_sync_pending_events_createdAt ON cloud_sync_pending_events(createdAt)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_sync_pending_events_entityType_entityId ON cloud_sync_pending_events(entityType, entityId)")
+            }
+        }
         @Volatile private var instance: OmniPocketDatabase? = null
 
         fun getInstance(context: Context): OmniPocketDatabase =
@@ -224,7 +285,7 @@ abstract class OmniPocketDatabase : RoomDatabase() {
                     context.applicationContext,
                     OmniPocketDatabase::class.java,
                     "omnipocket.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }
