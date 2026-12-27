@@ -26,7 +26,11 @@ object OmniPocketBackupCrypto {
         val key = deriveKey(passphrase, salt, ITERATIONS)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
-        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val plaintextBytes = plaintext.toByteArray(Charsets.UTF_8)
+        require(plaintextBytes.size <= MAX_CIPHERTEXT_BYTES - GCM_TAG_BITS / 8) {
+            "Backup exceeds the safe 100 MiB encryption limit."
+        }
+        val ciphertext = cipher.doFinal(plaintextBytes)
         fun encoded(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
         return """{"format":"omnipocket.drive-backup-encrypted","version":1,"kdf":"PBKDF2-SHA-256","iterations":$ITERATIONS,"cipher":"AES-256-GCM","salt":"${encoded(salt)}","iv":"${encoded(iv)}","ciphertext":"${encoded(ciphertext)}","createdAt":"${createdAt}"}"""
     }
