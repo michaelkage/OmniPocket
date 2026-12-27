@@ -8,7 +8,7 @@
   const ENTITY_TYPES={accounts:"accounts",transactions:"transactions",goals:"goals",recurringPayments:"recurring_payments",budgets:"budgets",snapshots:"snapshots",deletedExternalTransactions:"deleted_external_transactions",settings:"settings"};
   const OMIT_KEYS=/^(connection|.*token.*|.*secret.*|password|pin|.*credential.*|authorization|.*api.?key.*|serviceRoleKey)$/i;
   let client=null,user=null,deviceId=null,key=null,channel=null,callbacks=null,meta=null,baseline=null;
-  let running=false,busy=false,paused=false,pending=[],revisions={},cursor=0,conflict=null,lastSyncAt=null,lastStatus=null;
+  let running=false,busy=false,paused=false,capturing=false,captureRequested=false,authListenerInstalled=false,pending=[],revisions={},cursor=0,conflict=null,lastSyncAt=null,lastStatus=null;
   const uid=()=>crypto.randomUUID();
   const clone=value=>JSON.parse(JSON.stringify(value));
   const enc=value=>new TextEncoder().encode(value);
@@ -44,6 +44,7 @@
     return out;
   }
   function entityKey(type,id){return type+"::"+String(id);}
+  function localMetaKey(){if(!user?.id)throw new Error("Cloud sync metadata requires a signed-in user.");return META_KEY+":"+user.id;}
   function rowId(type,row){
     if(type==="settings")return "preferences";
     if(type==="deletedExternalTransactions")return JSON.stringify([row.provider||"",row.providerAccountId||"",row.providerTransactionId||""]);
@@ -82,7 +83,7 @@
     }catch{throw new Error("Could not decrypt cloud data. Check that every device uses the same sync passphrase.");}
   }
   async function loadMeta(){
-    meta=await storage.getMeta(META_KEY)||{};
+    meta=await storage.getMeta(localMetaKey())||{};
     pending=Array.isArray(meta.pending)?meta.pending:[];
     revisions=meta.revisions||{};
     cursor=Number(meta.cursor)||0;
@@ -94,7 +95,7 @@
   }
   async function saveMeta(){
     meta={...(meta||{}),deviceId,pending,revisions,cursor,conflict,lastSyncAt,baseline,enabled:true};
-    await storage.setMeta(META_KEY,meta);
+    await storage.setMeta(localMetaKey(),meta);
   }
   async function getSessionUser(){
     client=getSupabaseClient();
@@ -163,6 +164,11 @@
           if(Number(event.revision)<=known){cursor=Math.max(cursor,Number(event.seq)||0);continue;}
           const localPending=pending.find(item=>item.entity_type===event.entity_type&&item.entity_id===event.entity_id);
           if(localPending||Number(event.revision)!==known+1){
+            if(applied){
+              await callbacks.applyState(nextState);
+              baseline=snapshot(callbacks.getState());
+              lastSyncAt=new Date().toISOString();
+            }
             conflict={entity_type:event.entity_type,entity_id:event.entity_id,local_event_id:localPending?.id||null,remote_event_id:event.id,remote_revision:event.revision,reason:localPending?"Concurrent edits to the same record":"A revision gap was detected"};
             paused=true;
             emit("Sync paused: conflicting edits were detected. Both copies remain preserved on this device and in the cloud.","warning");
@@ -187,7 +193,10 @@
     }catch(error){
       await loadMeta();
       emit(error.message||"Could not receive cloud changes. Local data is safe.","warning");
-    }finally{busy=false;}
+    }finally{
+      busy=false;
+      if(captureRequested){captureRequested=false;captureLocalChanges();}
+    }
   }
   async function pushPending(){
     if(!running||paused||busy||!key||!navigator.onLine)return;
@@ -217,10 +226,15 @@
       await saveMeta();
       emit("All local changes are safely synchronized.","good");
     }catch(error){emit(error.message||"Cloud sync is temporarily unavailable. Changes remain queued on this device.","warning");}
-    finally{busy=false;}
+    finally{
+      busy=false;
+      if(captureRequested){captureRequested=false;captureLocalChanges();}
+    }
   }
   async function captureLocalChanges(shouldPush=true){
-    if(!running||paused||!baseline||busy||!key)return;
+    if(!running||paused||!baseline||!key)return;
+    if(busy||capturing){captureRequested=true;return;}
+    capturing=true;
     try{
       const current=snapshot(callbacks.getState()),events=makeDiff(baseline,current,revisions,pending);
       if(!events.length)return;
@@ -230,6 +244,10 @@
       emit(pending.length+" encrypted change(s) queued.",navigator.onLine?"normal":"warning");
       if(shouldPush)pushPending();
     }catch(error){emit(error.message||"Could not queue local changes. Your ledger remains saved on this device.","warning");}
+    finally{
+      capturing=false;
+      if(captureRequested&&!busy){captureRequested=false;captureLocalChanges();}
+    }
   }
   async function fetchInitialPage(){
     const result=await client.from("omni_sync_changes").select("id,seq,entity_type,entity_id,revision,operation,payload,device_id,created_at").order("seq",{ascending:true}).limit(PAGE_SIZE);
@@ -290,6 +308,23 @@
     callbacks=options;
     try{
       client=getSupabaseClient();
+      if(!authListenerInstalled){
+        authListenerInstalled=true;
+        client.auth.onAuthStateChange((event,session)=>{
+          const nextUser=session?.user||null;
+          if(event==="SIGNED_OUT"||(!nextUser&&user)){
+            running=false;paused=true;key=null;user=null;
+            const oldChannel=channel;channel=null;
+            if(oldChannel)setTimeout(()=>client.removeChannel(oldChannel),0);
+            emit("Signed out. Cloud sync has stopped on this device.","warning");
+          }else if(nextUser&&user&&nextUser.id!==user.id){
+            running=false;paused=true;key=null;user=nextUser;
+            const oldChannel=channel;channel=null;
+            if(oldChannel)setTimeout(()=>client.removeChannel(oldChannel),0);
+            emit("Account changed. Unlock sync with the matching account and passphrase.","warning");
+          }
+        });
+      }
       const {data:{user:current},error}=await client.auth.getUser();
       if(error)throw error;
       if(!current){emit("Sign in with your email to enable multi-device sync.");return;}
