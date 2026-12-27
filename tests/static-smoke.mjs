@@ -192,6 +192,7 @@ assert(app.includes('launchUssd("*312#")') && app.includes('launchUssd("*311#")'
 
 
 const driveBackup = fs.readFileSync("google-drive-backup.js", "utf8");
+const completionUi = fs.readFileSync("v1-completion.js", "utf8");
 assert(driveBackup.includes("https://www.googleapis.com/auth/drive.appdata"), "Drive backups must request only the appDataFolder scope");
 assert(driveBackup.includes('parents:["appDataFolder"]'), "Drive backups must be isolated to the appDataFolder");
 assert(driveBackup.includes("KEEP=10"), "Drive backup retention must be bounded");
@@ -282,8 +283,8 @@ assert.match(driveBackup, /function renderRecoveryHealth/);
 assert.match(driveBackup, /function verifySelectedBackup/);
 assert.match(driveBackup, /No local data was changed/);
 assert.match(driveBackup, /googleDriveVerify/);
-assert.match(completion, /googleDriveHealthStatus/);
-assert.match(completion, /googleDriveHealthMeta/);
-assert.match(completion, /Verify selected backup/);
+assert.match(completionUi, /googleDriveHealthStatus/);
+assert.match(completionUi, /googleDriveHealthMeta/);
+assert.match(completionUi, /Verify selected backup/);
 
 
