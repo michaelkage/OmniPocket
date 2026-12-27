@@ -96,7 +96,7 @@
     const result=await drive("/files?spaces=appDataFolder&q="+q+"&pageSize=100&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,size)");
     return (result.files||[]).filter(file=>file.name?.startsWith("OmniPocket backup ")&&file.name.endsWith(".json"));
   }
-  async function uploadBackup(snapshot=state){
+  async function uploadBackup(snapshot=state,options={}){
     if(busy)throw new Error("A Drive operation is already running.");
     busy=true;
     try{
@@ -114,7 +114,7 @@
       const created=await response.json();
       localStorage.setItem("omnipocket.drive.lastBackupAt",String(Date.now()));
       const backups=await listBackups();
-      for(const old of backups.slice(KEEP)){await drive("/files/"+encodeURIComponent(old.id),{method:"DELETE"});}
+      for(const old of backups.slice(KEEP)){if(old.id===options.preserveId)continue;await drive("/files/"+encodeURIComponent(old.id),{method:"DELETE"});}
       updateUi();status("Backup saved to your Google Drive. "+data.transactions.length+" transactions and "+data.accounts.length+" accounts included.");
       return created;
     }finally{busy=false;}
@@ -252,7 +252,7 @@
       const targetId=pendingRestore.id;
       if(localHasFinancialData(localSnapshot)){
         status("Saving an encrypted recovery point for this device before replacing anything…");
-        await uploadBackup(localSnapshot);
+        await uploadBackup(localSnapshot,{preserveId:targetId});
         if(JSON.stringify(state)!==pendingRestore.localFingerprint){
           pendingRestore=null;
           throw new Error("New local activity was detected while the recovery point was uploading. Nothing was restored; review again.");
