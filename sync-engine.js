@@ -18,7 +18,7 @@
     lastStatus={message,tone,identity:user?.email||"",lastSyncAt,deviceId,paused,conflict};
     window.dispatchEvent(new CustomEvent("omnipocket:sync-status",{detail:lastStatus}));
   };
-  const hasData=s=>["accounts","transactions","goals","recurringPayments","budgets","snapshots"].some(k=>Array.isArray(s?.[k])&&s[k].length>0);
+  const hasData=s=>["accounts","transactions","goals","recurringPayments","budgets","snapshots","deletedExternalTransactions"].some(k=>Array.isArray(s?.[k])&&s[k].length>0);
   function clean(value){
     if(Array.isArray(value))return value.map(clean);
     if(!value||typeof value!=="object")return value;
@@ -70,20 +70,21 @@
     const material=await crypto.subtle.importKey("raw",enc(passphrase),"PBKDF2",false,["deriveKey"]);
     return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:PBKDF2_ITERATIONS,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
   }
-  async function encryptWithKey(value,cryptoKey){
+  function eventAad(event){return JSON.stringify([user?.id||"",event.entity_type,event.entity_id,Number(event.revision),event.operation]);}
+  async function encryptWithKey(value,cryptoKey,aad=""){
     const iv=crypto.getRandomValues(new Uint8Array(12));
-    const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},cryptoKey,enc(JSON.stringify(value)));
-    return {v:1,iv:toBase64(iv),ciphertext:toBase64(new Uint8Array(ciphertext))};
+    const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc(aad)},cryptoKey,enc(JSON.stringify(value)));
+    return {v:2,iv:toBase64(iv),ciphertext:toBase64(new Uint8Array(ciphertext))};
   }
-  async function decryptWithKey(envelope,cryptoKey){
-    if(!envelope||envelope.v!==1||!envelope.iv||!envelope.ciphertext)throw new Error("Cloud sync record has an unsupported encrypted format.");
+  async function decryptWithKey(envelope,cryptoKey,aad=""){
+    if(!envelope||envelope.v!==2||!envelope.iv||!envelope.ciphertext)throw new Error("Cloud sync record has an unsupported encrypted format.");
     try{
-      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64(envelope.iv)},cryptoKey,fromBase64(envelope.ciphertext));
+      const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromBase64(envelope.iv),additionalData:enc(aad)},cryptoKey,fromBase64(envelope.ciphertext));
       return JSON.parse(new TextDecoder().decode(plaintext));
     }catch{throw new Error("Could not decrypt cloud data. Check that every device uses the same sync passphrase.");}
   }
-  async function encrypt(value){return encryptWithKey(value,key);}
-  async function decrypt(envelope){return decryptWithKey(envelope,key);}
+  async function encrypt(value,event){return encryptWithKey(value,key,event?eventAad(event):"");}
+  async function decrypt(envelope,event){return decryptWithKey(envelope,key,event?eventAad(event):"");}
   async function loadMeta(){
     meta=await storage.getMeta(localMetaKey())||{};
     pending=Array.isArray(meta.pending)?meta.pending:[];
@@ -177,7 +178,7 @@
             await saveMeta();
             return;
           }
-          const payload=event.operation==="upsert"?await decrypt(event.payload):null;
+          const payload=event.operation==="upsert"?await decrypt(event.payload,event):null;
           nextState=applyEventToState(nextState,event,payload);
           revisions[keyName]=Number(event.revision);
           cursor=Math.max(cursor,Number(event.seq)||0);
@@ -240,7 +241,7 @@
     try{
       const current=snapshot(callbacks.getState()),events=makeDiff(baseline,current,revisions,pending);
       if(!events.length)return;
-      for(const event of events){event.payload=event.operation==="upsert"?await encrypt(event.plain):null;delete event.plain;pending.push(event);}
+      for(const event of events){event.payload=event.operation==="upsert"?await encrypt(event.plain,event):null;delete event.plain;pending.push(event);}
       baseline=current;
       await saveMeta();
       emit(pending.length+" encrypted change(s) queued.",navigator.onLine?"normal":"warning");
@@ -346,6 +347,9 @@
       const linked=await client.auth.updateUser({email:address});
       if(!linked.error){emit("Confirmation email sent. Confirm it to link this device, then refresh the page.");return;}
       if(!/already|registered|exists/i.test(linked.error.message||""))throw linked.error;
+      if(!window.confirm("That email is already linked to another OmniPocket account. Signing in will switch this device to that account; bank connections attached to the current anonymous account may need to be reconnected. Continue?")){
+        emit("Kept the current anonymous account. No account switch was made.","warning");return;
+      }
     }else if(session?.user&&!session.user.is_anonymous){
       emit("This device is already signed in as "+(session.user.email||address)+".");return;
     }
