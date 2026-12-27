@@ -103,4 +103,4 @@ The native Android Import & sync workspace can also export an encrypted, cross-p
 Android and web Google Drive backup safety, authorization recovery and restore rollback are documented in `docs/GOOGLE-DRIVE-BACKUP.md`. Encrypted restores validate the KDF/cipher parameters, salt, nonce, authentication tag and a 100 MiB payload ceiling; Android tests decrypt a fixed Web Crypto-generated fixture to guard cross-platform compatibility. Android Drive retention only prunes files matching OmniPocket's own backup filename pattern.
 
 
-The web Google Drive panel includes a recovery-readiness view with snapshot freshness and an on-demand integrity check for a selected backup. Verification decrypts and validates the backup without modifying local data; restore remains a separate, explicitly confirmed operation.
+The web Google Drive panel includes a recovery-readiness view with snapshot freshness and an on-demand integrity check for a selected backup. Verification decrypts and validates the backup without modifying local data; restore remains a separate, explicitly confirmed operation. Drive downloads validate file metadata and enforce a 100 MiB transfer ceiling.
