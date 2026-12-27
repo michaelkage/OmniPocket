@@ -25,9 +25,14 @@ object NativeGoogleDriveBackup {
         return (0 until files.length()).mapNotNull { index ->
             val item = files.optJSONObject(index) ?: return@mapNotNull null
             val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            NativeDriveBackupFile(id, item.optString("name"), item.optString("createdTime"))
+            val name = item.optString("name")
+            if (!isManagedBackupName(name)) return@mapNotNull null
+            NativeDriveBackupFile(id, name, item.optString("createdTime"))
         }
     }
+
+    internal fun isManagedBackupName(name: String): Boolean =
+        name.startsWith("OmniPocket-") && name.endsWith(".json")
 
     fun upload(token: String, encryptedBackup: String): NativeDriveBackupFile {
         val boundary = "omnipocket-${System.nanoTime()}"
