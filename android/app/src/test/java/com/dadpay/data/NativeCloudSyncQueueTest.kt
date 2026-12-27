@@ -54,7 +54,7 @@ class NativeCloudSyncQueueTest {
         assertEquals(
             """{"id":"tx-1","amount":4200}""",
             NativeCloudSyncCrypto.decrypt(
-                first.encryptedPayloadJson, key,
+                first.encryptedPayloadJson ?: error("Missing encrypted payload"), key,
                 NativeCloudSyncCrypto.aad(userId, "transactions", "tx-1", 1L, "upsert")
             )
         )
