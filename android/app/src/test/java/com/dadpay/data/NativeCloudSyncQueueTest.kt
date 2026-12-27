@@ -104,5 +104,6 @@ class NativeCloudSyncQueueTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { queue.enqueue(userId, device, "transactions", "tx-1", "execute", "{}", key) }
         }
+        Unit
     }
 }
