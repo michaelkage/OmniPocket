@@ -5,6 +5,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Base64
 import java.nio.charset.StandardCharsets
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -75,9 +76,9 @@ class NativeCloudSyncTransport(
     fun getOrCreateSalt(session: Session): ByteArray {
         val rows = request("GET", "/rest/v1/omni_sync_profiles?select=key_salt&user_id=eq.${session.userId}&limit=1", session.accessToken)
             .jsonArray
-        if (rows.isNotEmpty()) return android.util.Base64.decode(rows[0].jsonObject["key_salt"]!!.jsonPrimitive.content, android.util.Base64.DEFAULT)
+        if (rows.isNotEmpty()) return Base64.getDecoder().decode(rows[0].jsonObject["key_salt"]!!.jsonPrimitive.content)
         val salt = ByteArray(16).also(java.security.SecureRandom()::nextBytes)
-        val encoded = android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP)
+        val encoded = Base64.getEncoder().encodeToString(salt)
         runCatching {
             request("POST", "/rest/v1/omni_sync_profiles", session.accessToken, JsonArray(listOf(buildJsonObject {
                 put("user_id", session.userId); put("key_salt", encoded)
@@ -88,7 +89,7 @@ class NativeCloudSyncTransport(
         val confirmed = request("GET", "/rest/v1/omni_sync_profiles?select=key_salt&user_id=eq.${session.userId}&limit=1", session.accessToken)
             .jsonArray.firstOrNull()?.jsonObject?.get("key_salt")?.jsonPrimitive?.content
             ?: error("Could not initialize the encrypted sync profile.")
-        return android.util.Base64.decode(confirmed, android.util.Base64.DEFAULT)
+        return Base64.getDecoder().decode(confirmed)
     }
 
     fun readChanges(session: Session, afterSequence: Long, limit: Int = 500): List<Change> {

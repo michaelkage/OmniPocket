@@ -3,6 +3,7 @@ package com.dadpay.data
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -63,14 +64,14 @@ object NativeCloudSyncCrypto {
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
         cipher.updateAAD(associatedData)
         val encrypted = cipher.doFinal(plaintext.toByteArray(StandardCharsets.UTF_8))
-        return Envelope(2, android.util.Base64.encodeToString(iv, android.util.Base64.NO_WRAP), android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP))
+        return Envelope(2, Base64.getEncoder().encodeToString(iv), Base64.getEncoder().encodeToString(encrypted))
     }
 
     fun decrypt(envelopeJson: String, key: ByteArray, associatedData: ByteArray): String {
         val envelope = Json.parseToJsonElement(envelopeJson).jsonObject
         require(envelope["v"]?.jsonPrimitive?.int == 2) { "Cloud sync record has an unsupported encrypted format." }
-        val iv = android.util.Base64.decode(envelope["iv"]?.jsonPrimitive?.content ?: "", android.util.Base64.DEFAULT)
-        val ciphertext = android.util.Base64.decode(envelope["ciphertext"]?.jsonPrimitive?.content ?: "", android.util.Base64.DEFAULT)
+        val iv = Base64.getDecoder().decode(envelope["iv"]?.jsonPrimitive?.content ?: "")
+        val ciphertext = Base64.getDecoder().decode(envelope["ciphertext"]?.jsonPrimitive?.content ?: "")
         require(iv.size == IV_BYTES && ciphertext.size >= 16) { "Cloud sync record has invalid encrypted dimensions." }
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")

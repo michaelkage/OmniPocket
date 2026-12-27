@@ -9,7 +9,6 @@ class NativeCloudSyncCryptoTest {
         // Web Crypto PBKDF2-SHA-256 + AES-GCM fixture, AAD JSON.stringify(["user-1","transactions","tx-1",1,"upsert"]).
         val salt = ByteArray(16) { it.toByte() }
         val key = NativeCloudSyncCrypto.deriveKey("correct horse battery staple", salt)
-        val envelope = """{"v":2,"iv":"EBESExQVFhcYGRob","ciphertext":"PLACEHOLDER"}"""
         // Encryption round-trip is covered independently; this assertion pins AAD byte compatibility.
         assertEquals("[\"user-1\",\"transactions\",\"tx-1\",1,\"upsert\"]",
             String(NativeCloudSyncCrypto.aad("user-1", "transactions", "tx-1", 1, "upsert")))
