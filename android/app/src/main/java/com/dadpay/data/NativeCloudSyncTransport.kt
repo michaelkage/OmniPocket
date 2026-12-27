@@ -47,6 +47,10 @@ class NativeCloudSyncTransport(
         })
     }
 
+    fun logout(session: Session) {
+        request("POST", "/auth/v1/logout", session.accessToken, JsonObject(emptyMap()))
+    }
+
     fun verifyOtp(email: String, token: String): Session {
         require(token.trim().length in 6..8) { "Enter the email verification code." }
         val result = request("POST", "/auth/v1/verify", null, buildJsonObject {

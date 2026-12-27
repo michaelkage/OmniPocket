@@ -49,6 +49,8 @@ import com.dadpay.data.OmniPocketBackupPreview
 import com.dadpay.data.StatementCsvParser
 import com.dadpay.data.StatementRow
 import com.dadpay.data.NativeWealthRepository
+import com.dadpay.data.NativeCloudSyncTransport
+import com.dadpay.data.NativeCloudSyncSessionVault
 import com.dadpay.data.NativeTransactionDraft
 import com.dadpay.data.NativeGoalDraft
 import com.dadpay.data.NativeAccountDraft
@@ -91,6 +93,16 @@ private fun OmniPocketApp() {
     val repository = remember { PreferencesRepository(context.applicationContext) }
     val wealthRepository = remember { NativeWealthRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    val cloudSyncTransport = remember {
+        NativeCloudSyncTransport(
+            "https://cgdfrmdghosgtvvprmix.supabase.co",
+            "sb_publishable_zRqnU_2XUktpea1HcV-kZw_5yYYHVpW"
+        )
+    }
+    val cloudSyncVault = remember { NativeCloudSyncSessionVault(context.applicationContext) }
+    var cloudSyncSession by remember { mutableStateOf<NativeCloudSyncTransport.Session?>(null) }
+    var cloudSyncStatus by remember { mutableStateOf("Not connected on this device.") }
+    var cloudSyncOtpPending by remember { mutableStateOf(false) }
     var backupRaw by remember { mutableStateOf<String?>(null) }
     var stagedStatementRows by remember { mutableStateOf<List<StatementRow>>(emptyList()) }
     var backupPreview by remember { mutableStateOf<OmniPocketBackupPreview?>(null) }
@@ -126,6 +138,25 @@ private fun OmniPocketApp() {
     LaunchedEffect(Unit) {
         driveSignInClient.silentSignIn().addOnCompleteListener { task ->
             if (task.isSuccessful) driveAccount = task.result
+        }
+    }
+    LaunchedEffect(Unit) {
+        val saved = withContext(Dispatchers.IO) { runCatching { cloudSyncVault.load() }.getOrNull() }
+        if (saved != null) {
+            cloudSyncSession = saved
+            cloudSyncStatus = "Refreshing secure session for " + (saved.email ?: "your account") + "…"
+            val refreshed = withContext(Dispatchers.IO) {
+                runCatching {
+                    cloudSyncTransport.refresh(saved.refreshToken).let(cloudSyncTransport::verifyPermanentUser)
+                        .also(cloudSyncVault::save)
+                }
+            }
+            refreshed.onSuccess { session ->
+                cloudSyncSession = session
+                cloudSyncStatus = "Signed in. Encrypted sync can be enabled when the native sync engine is connected."
+            }.onFailure {
+                cloudSyncStatus = "Saved session for " + (saved.email ?: "your account") + ". Reconnect when online to refresh authorization."
+            }
         }
     }
 
@@ -575,6 +606,58 @@ private fun OmniPocketApp() {
                     }
                 },
 
+                cloudSyncEmail = cloudSyncSession?.email,
+                cloudSyncStatus = cloudSyncStatus,
+                cloudSyncOtpPending = cloudSyncOtpPending,
+                onRequestCloudSyncOtp = { email ->
+                    scope.launch {
+                        cloudSyncStatus = "Sending a sign-in code…"
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) { cloudSyncTransport.requestOtp(email) }
+                        }
+                        result.onSuccess {
+                            cloudSyncOtpPending = true
+                            cloudSyncStatus = "A code was sent to $email. Enter it here to finish signing in."
+                        }.onFailure { error ->
+                            cloudSyncStatus = error.message ?: "Could not send a sign-in code. Try again shortly."
+                            Toast.makeText(context, cloudSyncStatus, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onVerifyCloudSyncOtp = { email, code ->
+                    scope.launch {
+                        cloudSyncStatus = "Verifying email…"
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                cloudSyncTransport.verifyOtp(email, code)
+                                    .let(cloudSyncTransport::verifyPermanentUser)
+                                    .also(cloudSyncVault::save)
+                            }
+                        }
+                        result.onSuccess { session ->
+                            cloudSyncSession = session
+                            cloudSyncOtpPending = false
+                            cloudSyncStatus = "Signed in as " + (session.email ?: email) + ". Encrypted sync is ready for the next integration step."
+                            Toast.makeText(context, "OmniPocket Cloud Sync account connected.", Toast.LENGTH_LONG).show()
+                        }.onFailure { error ->
+                            cloudSyncStatus = error.message ?: "Email verification failed. Check the code and try again."
+                            Toast.makeText(context, cloudSyncStatus, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onDisconnectCloudSync = {
+                    scope.launch {
+                        val current = cloudSyncSession
+                        withContext(Dispatchers.IO) {
+                            runCatching { current?.let(cloudSyncTransport::logout) }
+                            cloudSyncVault.clear()
+                        }
+                        cloudSyncSession = null
+                        cloudSyncOtpPending = false
+                        cloudSyncStatus = "Disconnected. Encrypted cloud data remains in your account."
+                        Toast.makeText(context, "Cloud Sync disconnected on this device.", Toast.LENGTH_LONG).show()
+                    }
+                },
                 onImportStatement = { statementPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
                 stagedStatementRows = stagedStatementRows,
                 onClearStatementRows = { stagedStatementRows = emptyList() },

@@ -92,6 +92,12 @@ fun NativeWealthScreen(
     driveBackupCadence: String,
     driveBackupStatus: String,
     onScheduleDriveBackup: (String) -> Unit,
+    cloudSyncEmail: String?,
+    cloudSyncStatus: String,
+    cloudSyncOtpPending: Boolean,
+    onRequestCloudSyncOtp: (String) -> Unit,
+    onVerifyCloudSyncOtp: (String, String) -> Unit,
+    onDisconnectCloudSync: () -> Unit,
     onImportStatement: () -> Unit,
     stagedStatementRows: List<StatementRow>,
     onClearStatementRows: () -> Unit,
@@ -153,7 +159,7 @@ fun NativeWealthScreen(
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.STATISTICS -> StatisticsScreen(preview)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, driveBackupStatus, onScheduleDriveBackup, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, driveBackupStatus, onScheduleDriveBackup, cloudSyncEmail, cloudSyncStatus, cloudSyncOtpPending, onRequestCloudSyncOtp, onVerifyCloudSyncOtp, onDisconnectCloudSync, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
@@ -456,6 +462,12 @@ private fun ImportContent(
     driveBackupCadence: String,
     driveBackupStatus: String,
     onScheduleDriveBackup: (String) -> Unit,
+    cloudSyncEmail: String?,
+    cloudSyncStatus: String,
+    cloudSyncOtpPending: Boolean,
+    onRequestCloudSyncOtp: (String) -> Unit,
+    onVerifyCloudSyncOtp: (String, String) -> Unit,
+    onDisconnectCloudSync: () -> Unit,
     onImportStatement: () -> Unit,
     stagedRows: List<StatementRow>,
     onClearStagedRows: () -> Unit,
@@ -465,10 +477,63 @@ private fun ImportContent(
         mutableStateOf(preview?.accountBalances?.firstOrNull { !it.archived }?.id.orEmpty())
     }
     var accountMenuExpanded by remember { mutableStateOf(false) }
+    var syncEmailInput by remember(cloudSyncEmail) { mutableStateOf(cloudSyncEmail.orEmpty()) }
+    var syncOtpInput by remember { mutableStateOf("") }
     val availableAccounts = preview?.accountBalances?.filterNot { it.archived }.orEmpty()
     val selectedAccount = availableAccounts.firstOrNull { it.id == selectedAccountId }
     val currencyMatches = selectedAccount != null && stagedRows.all { it.currency.equals(selectedAccount.currency, true) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { SectionHeading("OmniPocket Cloud Sync", "ENCRYPTED MULTI-DEVICE") }
+        item {
+            Card(shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        if (cloudSyncEmail.isNullOrBlank()) "Connect this Android device" else "Connected · $cloudSyncEmail",
+                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DadPayCharcoal
+                    )
+                    Text(
+                        if (cloudSyncEmail.isNullOrBlank())
+                            "Sign in with the same confirmed email used by OmniPocket Cloud Sync on the web. If your web account is still anonymous, link it first in web Settings → OmniPocket Cloud Sync. Your bank connections and provider credentials are never copied into Cloud Sync."
+                        else cloudSyncStatus,
+                        color = DadPayMuted, fontSize = 12.sp
+                    )
+                    if (cloudSyncEmail.isNullOrBlank()) {
+                        OutlinedTextField(
+                            value = syncEmailInput,
+                            onValueChange = { syncEmailInput = it.trim() },
+                            label = { Text("Email address") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onRequestCloudSyncOtp(syncEmailInput) },
+                            enabled = syncEmailInput.contains("@"),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (cloudSyncOtpPending) "Resend sign-in code" else "Send sign-in code") }
+                        if (cloudSyncOtpPending) {
+                            OutlinedTextField(
+                                value = syncOtpInput,
+                                onValueChange = { syncOtpInput = it.filter(Char::isDigit).take(8) },
+                                label = { Text("Email verification code") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = { onVerifyCloudSyncOtp(syncEmailInput, syncOtpInput) },
+                                enabled = syncOtpInput.length in 6..8,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Verify & connect") }
+                        }
+                    } else {
+                        OutlinedButton(onClick = onDisconnectCloudSync, modifier = Modifier.fillMaxWidth()) {
+                            Text("Disconnect Cloud Sync account")
+                        }
+                    }
+                }
+            }
+        }
         item { SectionHeading("Google Drive", "CLOUD BACKUP") }
         item {
             ImportCard(

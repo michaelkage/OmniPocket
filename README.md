@@ -119,3 +119,8 @@ OmniPocket includes an opt-in, local-first sync engine backed by Supabase Realti
 ## Native Android Cloud Sync foundation
 
 The Android module now contains the provider-neutral transport and cryptographic primitives for the existing encrypted Cloud Sync protocol. It uses the same 310,000-round PBKDF2-HMAC-SHA-256 derivation, AES-256-GCM v2 envelopes, event-bound additional authenticated data, and Supabase REST/RLS endpoints as the web client. The Android transport accepts only a Supabase publishable key and an end-user session token; it never embeds a service-role credential. This is the protocol foundation only: native sign-in UI, durable Room event queue, conflict-safe ledger application, and live Android device-to-device verification remain follow-up work. See [docs/NATIVE-CLOUD-SYNC.md](docs/NATIVE-CLOUD-SYNC.md).
+
+
+### Native Android Cloud Sync authentication
+
+The Android Import & sync screen now supports Supabase email OTP sign-in, encrypted session persistence using a device-bound Android Keystore AES-GCM key, refresh-token rotation on app launch and local account disconnect. Configure the Supabase Magic Link and Confirm signup email templates to display `{{ .Token }}` for the numeric OTP screen. This enables native account authentication only; the Room-backed sync queue and conflict-safe ledger application are still being implemented. See [docs/NATIVE-CLOUD-SYNC.md](docs/NATIVE-CLOUD-SYNC.md).
