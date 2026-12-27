@@ -86,6 +86,8 @@ assert.ok(syncMigration.includes("unique (user_id, entity_type, entity_id, revis
 assert.match(syncMigration,/omni_sync_changes_immutable/);
 assert.ok(syncMigration.includes("alter publication supabase_realtime add table public.omni_sync_changes"));
 assert.ok(syncMigration.includes("grant select, insert on public.omni_sync_changes to authenticated"));
+const syncRlsMigration = fs.readFileSync("supabase/migrations/20261227170100_omni_cloud_sync_rls_initplan.sql", "utf8");
+assert.ok(syncRlsMigration.includes("(select auth.jwt())"), "cloud sync RLS auth claims must use initplan-safe function calls");
 const supabaseConfig = fs.readFileSync("supabase/config.toml", "utf8");
 assert(supabaseConfig.includes("[functions.omni-actions]"), "Omni AI action Edge Function must be configured");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {
