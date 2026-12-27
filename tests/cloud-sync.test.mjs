@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { webcrypto } from "node:crypto";
+
+const source=fs.readFileSync("sync-engine.js","utf8");
+const window={addEventListener(){},dispatchEvent(){}};
+const context={window,crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,Map,Set,JSON,Math,Date,String,Number,Array,Object,RegExp,Error,Promise,console,btoa,atob,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}}};
+vm.runInNewContext(source,context);
+const api=window.OmniPocketSync;
+assert.ok(api);
+const local={settings:{baseCurrency:"NGN",integrations:{supabaseUrl:"not-for-sync"}},accounts:[{id:"a1",name:"Wallet",balance:900,openingBalance:500,connection:{token:"private"}}],transactions:[{id:"t1",amount:400,note:"Lunch"}],goals:[],recurringPayments:[],budgets:[],snapshots:[],deletedExternalTransactions:[]};
+const clean=api.snapshot(local);
+assert.equal(clean.accounts[0].balance,undefined);
+assert.equal(clean.accounts[0].connection,undefined);
+assert.equal(clean.settings.integrations,undefined);
+assert.equal(clean.transactions[0].amount,400);
+const empty={settings:{},accounts:[],transactions:[],goals:[],recurringPayments:[],budgets:[],snapshots:[],deletedExternalTransactions:[]};
+const changes=api.makeDiff(api.snapshot(empty),clean,{},[]);
+assert.ok(changes.some(x=>x.entity_type==="accounts"&&x.entity_id==="a1"));
+assert.ok(changes.some(x=>x.entity_type==="transactions"&&x.entity_id==="t1"));
+assert.ok(changes.every(x=>x.revision===1));
+assert.ok(source.includes("310000"));
+assert.ok(source.includes("AES-GCM"));
+console.log("Cloud sync contract and privacy checks passed.");
