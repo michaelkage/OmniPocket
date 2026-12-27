@@ -50,7 +50,7 @@ class NativeCloudSyncQueueTest {
 
         assertEquals(1L, first.revision)
         assertEquals(2L, second.revision)
-        assertFalse(first.encryptedPayloadJson.contains("4200"))
+        assertFalse(first.encryptedPayloadJson.orEmpty().contains("4200"))
         assertEquals(
             """{"id":"tx-1","amount":4200}""",
             NativeCloudSyncCrypto.decrypt(
