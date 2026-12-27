@@ -260,7 +260,7 @@ assert.match(nativeMain, /commitBackupRestore\(ledgerBackup, nativePreferences\)
 assert.match(nativeMain, /commitBackupRestore\(ledger, prefs\)/);
 assert.match(androidDriveScheduler, /markAuthorizationRequired/);
 assert.match(androidDriveScheduler, /markSuccess/);
-assert.match(androidDriveScheduler, /catch \(_ : UserRecoverableAuthException\)/);
+assert.match(androidDriveScheduler, /catch \(_: UserRecoverableAuthException\)/);
 assert.match(androidDriveScheduler, /Result\.failure\(\)/);
 assert.match(nativeDrive, /class DriveAuthorizationRequiredException/);
 assert.match(nativeMain, /driveBackupStatus = driveBackupStatus/);
