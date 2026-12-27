@@ -158,7 +158,7 @@ class NativeCloudSyncCoordinator(
         while (true) {
             val event = queue.pending(1).firstOrNull() ?: break
             try {
-                val sequence = transport.insertChange(
+                transport.insertChange(
                     currentSession,
                     NativeCloudSyncTransport.Change(
                         id = event.id,
