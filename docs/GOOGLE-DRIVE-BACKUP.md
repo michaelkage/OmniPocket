@@ -43,3 +43,10 @@ The newest ten Drive snapshots are retained. Disconnecting does not delete cloud
 Scheduled workers cannot launch Google's interactive consent screen. If Google returns a recoverable authorization error, the worker records an **Action required** status and stops retrying that authorization failure indefinitely. Reconnect the Google account from Import & sync; a later scheduled run can then resume. Transient network/I/O failures remain eligible for WorkManager retry. The workspace displays the last scheduler status and the last successful scheduled backup time.
 
 Restore spans Android DataStore preferences and the local JSON/Room ledger, which have separate transaction boundaries. OmniPocket validates the complete backup and preferences before writing, applies the preferences and ledger through a coordinated restore, and compensates by restoring the prior snapshots if a later step fails. Rollback runs even if the restore coroutine is cancelled. If a rollback itself fails, the app reports that explicitly rather than claiming the old state was preserved. Room replacement remains transactional; the JSON recovery copy is written atomically.
+
+
+### Backup integrity and cross-platform compatibility
+
+Encrypted backup envelopes are validated before key derivation: the KDF and cipher identifiers, iteration bounds, creation timestamp, 16-byte salt, 12-byte AES-GCM nonce and authentication-tag-bearing ciphertext length must all be valid. Web and Android reject damaged or oversized encrypted payloads before restore; the encrypted payload is capped at 100 MiB. AES-GCM authentication detects tampering before any ledger data is accepted. Android's unit suite includes a fixed Web Crypto-generated ciphertext fixture, so the native decryptor is checked against the actual browser-side PBKDF2-SHA-256/AES-256-GCM format rather than only testing its own encrypt/decrypt round trip.
+
+Android Drive history and retention now accept only files named with the OmniPocket backup prefix and .json suffix. This prevents cleanup from deleting unrelated files that might share the private application-data folder.
