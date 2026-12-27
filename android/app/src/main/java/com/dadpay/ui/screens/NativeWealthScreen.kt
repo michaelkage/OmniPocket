@@ -468,6 +468,9 @@ private fun ImportContent(
     cloudSyncEmail: String?,
     cloudSyncStatus: String,
     cloudSyncOtpPending: Boolean,
+    cloudSyncUnlocked: Boolean,
+    onUnlockCloudSync: () -> Unit,
+    onPauseCloudSync: () -> Unit,
     onRequestCloudSyncOtp: (String) -> Unit,
     onVerifyCloudSyncOtp: (String, String) -> Unit,
     onDisconnectCloudSync: () -> Unit,
@@ -497,7 +500,7 @@ private fun ImportContent(
                     Text(
                         if (cloudSyncEmail.isNullOrBlank())
                             "Sign in with the same confirmed email used by OmniPocket Cloud Sync on the web. If your web account is still anonymous, link it first in web Settings → OmniPocket Cloud Sync. Your bank connections and provider credentials are never copied into Cloud Sync."
-                        else cloudSyncStatus,
+                        else "Encrypted ledger sync is opt-in. Your bank links and provider credentials stay on this device.",
                         color = DadPayMuted, fontSize = 12.sp
                     )
                     if (cloudSyncEmail.isNullOrBlank()) {
