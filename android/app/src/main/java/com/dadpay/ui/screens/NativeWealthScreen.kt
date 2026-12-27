@@ -95,6 +95,9 @@ fun NativeWealthScreen(
     cloudSyncEmail: String?,
     cloudSyncStatus: String,
     cloudSyncOtpPending: Boolean,
+    cloudSyncUnlocked: Boolean,
+    onUnlockCloudSync: () -> Unit,
+    onPauseCloudSync: () -> Unit,
     onRequestCloudSyncOtp: (String) -> Unit,
     onVerifyCloudSyncOtp: (String, String) -> Unit,
     onDisconnectCloudSync: () -> Unit,
@@ -159,7 +162,7 @@ fun NativeWealthScreen(
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.STATISTICS -> StatisticsScreen(preview)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, driveBackupStatus, onScheduleDriveBackup, cloudSyncEmail, cloudSyncStatus, cloudSyncOtpPending, onRequestCloudSyncOtp, onVerifyCloudSyncOtp, onDisconnectCloudSync, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, driveBackupStatus, onScheduleDriveBackup, cloudSyncEmail, cloudSyncStatus, cloudSyncOtpPending, cloudSyncUnlocked, onUnlockCloudSync, onPauseCloudSync, onRequestCloudSyncOtp, onVerifyCloudSyncOtp, onDisconnectCloudSync, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
@@ -527,6 +530,20 @@ private fun ImportContent(
                             ) { Text("Verify & connect") }
                         }
                     } else {
+                        Text(
+                            if (cloudSyncUnlocked) "ENCRYPTION UNLOCKED · " + cloudSyncStatus else cloudSyncStatus,
+                            color = if (cloudSyncUnlocked) DadPayEmerald else DadPayMuted,
+                            fontSize = 12.sp
+                        )
+                        if (cloudSyncUnlocked) {
+                            OutlinedButton(onClick = onPauseCloudSync, modifier = Modifier.fillMaxWidth()) {
+                                Text("Pause encrypted sync")
+                            }
+                        } else {
+                            Button(onClick = onUnlockCloudSync, modifier = Modifier.fillMaxWidth()) {
+                                Text("Unlock with sync passphrase")
+                            }
+                        }
                         OutlinedButton(onClick = onDisconnectCloudSync, modifier = Modifier.fillMaxWidth()) {
                             Text("Disconnect Cloud Sync account")
                         }
