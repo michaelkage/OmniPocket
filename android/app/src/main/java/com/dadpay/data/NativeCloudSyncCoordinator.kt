@@ -189,7 +189,7 @@ class NativeCloudSyncCoordinator(
     private suspend fun pullRemote(rawBackup: String?, applyBackup: suspend (String) -> Unit) {
         val currentSession = session ?: return
         val currentKey = key ?: return
-        var workingRaw = rawBackup
+        var workingRaw = rawBackup ?: emptyNativeBackup()
         while (true) {
             val events = transport.readChanges(currentSession, queue.cursor(), 500)
             if (events.isEmpty()) break
@@ -230,6 +230,16 @@ class NativeCloudSyncCoordinator(
             if (events.size < 500) break
         }
     }
+
+    private fun emptyNativeBackup(): String = buildJsonObject {
+        put("format", "omnipocket-backup")
+        put("version", 2)
+        put("exportedAt", java.time.Instant.now().toString())
+        put("data", buildJsonObject {
+            put("settings", buildJsonObject { put("baseCurrency", "NGN") })
+            listOf("accounts", "transactions", "goals", "budgets", "recurringTransactions", "snapshots", "deletedExternalTransactions").forEach { put(it, JsonArray(emptyList())) }
+        })
+    }.toString()
 
     private suspend fun readBaseline(userId: String, keyBytes: ByteArray): JsonObject? {
         val value = database.metadata().get(BASELINE_KEY + userId)?.valueJson ?: return null
