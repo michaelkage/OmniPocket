@@ -281,6 +281,11 @@ assert.match(fs.readFileSync("android/app/src/test/java/com/dadpay/data/NativeGo
 assert.match(driveBackup, /ciphertext\.length>100\*1024\*1024/);
 assert.match(driveBackup, /function renderRecoveryHealth/);
 assert.match(driveBackup, /function verifySelectedBackup/);
+assert.match(driveBackup, /MAX_BACKUP_BYTES=100\*1024\*1024/);
+assert.match(driveBackup, /fields=id,name,mimeType,size,modifiedTime/);
+assert.match(driveBackup, /Could not download this backup/);
+assert.match(driveBackup, /new TextEncoder\(\)\.encode\(raw\)\.length>MAX_BACKUP_BYTES/);
+
 assert.match(driveBackup, /No local data was changed/);
 assert.match(driveBackup, /googleDriveVerify/);
 assert.match(completionUi, /googleDriveHealthStatus/);
