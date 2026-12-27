@@ -82,10 +82,10 @@ assert.match(storageSource,/async setMeta\(key, value\)/);
 const syncMigration = fs.readFileSync("supabase/migrations/20261227170000_omni_cloud_sync.sql", "utf8");
 assert.match(syncMigration,/enable row level security/);
 assert.match(syncMigration,/is_anonymous/);
-assert.match(syncMigration,/unique \\(user_id, entity_type, entity_id, revision\\)/);
+assert.ok(syncMigration.includes("unique (user_id, entity_type, entity_id, revision)"));
 assert.match(syncMigration,/omni_sync_changes_immutable/);
-assert.match(syncMigration,/alter publication supabase_realtime add table public\\.omni_sync_changes/);
-assert.match(syncMigration,/grant select, insert on public\\.omni_sync_changes to authenticated/);
+assert.ok(syncMigration.includes("alter publication supabase_realtime add table public.omni_sync_changes"));
+assert.ok(syncMigration.includes("grant select, insert on public.omni_sync_changes to authenticated"));
 const supabaseConfig = fs.readFileSync("supabase/config.toml", "utf8");
 assert(supabaseConfig.includes("[functions.omni-actions]"), "Omni AI action Edge Function must be configured");
 for (const match of html.matchAll(/<script src="([^"]+)"/g)) {
