@@ -115,8 +115,8 @@ class NativeCloudSyncQueue(private val database: OmniPocketDatabase) {
         const val CURSOR_KEY = "cloud.sync.cursor"
         const val REVISION_PREFIX = "cloud.sync.revision."
         val SYNC_ENTITY_TYPES = setOf(
-            "accounts", "transactions", "goals", "recurringPayments",
-            "budgets", "snapshots", "deletedExternalTransactions", "settings"
+            "accounts", "transactions", "goals", "recurring_payments",
+            "budgets", "snapshots", "deleted_external_transactions", "settings"
         )
     }
 }
