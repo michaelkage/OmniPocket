@@ -140,13 +140,53 @@
     if(data.accounts.length>10000||data.transactions.length>1000000)throw new Error("Backup exceeds safe restore limits.");
     return data;
   }
+  function renderRecoveryHealth(files){
+    const stateEl=$("googleDriveHealthStatus"),metaEl=$("googleDriveHealthMeta");
+    if(!stateEl||!metaEl)return;
+    if(!files.length){
+      stateEl.textContent="No cloud restore points found. Create your first encrypted backup.";
+      stateEl.dataset.tone="warning";
+      metaEl.replaceChildren(Object.assign(document.createElement("span"),{textContent:"Cloud snapshots: 0"}),Object.assign(document.createElement("span"),{textContent:"Newest backup: —"}));
+      return;
+    }
+    const newest=files.reduce((best,file)=>Date.parse(file.modifiedTime||"")>Date.parse(best.modifiedTime||"")?file:best,files[0]);
+    const timestamp=Date.parse(newest.modifiedTime||"");
+    const ageMs=Number.isFinite(timestamp)?Math.max(0,Date.now()-timestamp):Infinity;
+    const schedule=integration().googleDriveAutoBackup||"daily";
+    const staleAfter=schedule==="weekly"?8*86400000:36*3600000;
+    const ageLabel=Number.isFinite(ageMs)?ageMs<3600000?Math.max(1,Math.round(ageMs/60000))+" min ago":ageMs<86400000?Math.floor(ageMs/3600000)+" hours ago":Math.floor(ageMs/86400000)+" days ago":"Unknown";
+    stateEl.textContent=ageMs<=staleAfter?"Cloud backup available · latest snapshot "+ageLabel:"Backup may be stale · latest snapshot "+ageLabel+". Run a backup before relying on recovery.";
+    stateEl.dataset.tone=ageMs<=staleAfter?"good":"warning";
+    const snapshot=document.createElement("span");snapshot.textContent="Cloud snapshots: "+files.length+" (newest 10 retained)";
+    const latest=document.createElement("span");latest.textContent="Newest backup: "+dateLabel(newest.modifiedTime);
+    metaEl.replaceChildren(snapshot,latest);
+  }
   async function renderBackups(){
     const select=$("googleDriveRestorePoint");if(!select)return;
     try{
       const files=await listBackups();select.replaceChildren(new Option(files.length?"Choose a restore point…":"No Drive backups found",""));
       for(const file of files)select.add(new Option(file.name+" · "+dateLabel(file.modifiedTime),file.id));
+      renderRecoveryHealth(files);
       status(files.length?files.length+" Drive backup(s) available. The newest 10 are retained.":"No OmniPocket backups found in this Google Drive app folder.");
-    }catch(error){status(error.message,true);}
+    }catch(error){status(error.message,true);const health=$("googleDriveHealthStatus");if(health){health.textContent="Could not inspect Google Drive backup health: "+error.message;health.dataset.tone="warning";}}
+  }
+  async function verifySelectedBackup(){
+    const id=$("googleDriveRestorePoint")?.value;
+    if(!id){status("Choose a restore point to verify.",true);return;}
+    if(busy)return;busy=true;
+    try{
+      if(!token||tokenExpiresAt<=Date.now())await authorize();
+      status("Downloading and checking the selected backup…");
+      const downloaded=await downloadBackup(id);
+      const envelope=downloaded?.format==="omnipocket.drive-backup-encrypted"?await decryptBackup(downloaded,backupPassphrase()):downloaded;
+      const data=validateEnvelope(envelope),c=counts(data);
+      const health=$("googleDriveHealthStatus");
+      if(health){health.textContent="Integrity check passed · "+c.accounts+" accounts · "+c.transactions+" transactions. This backup decrypted and passed OmniPocket structure validation.";health.dataset.tone="good";}
+      status("Selected backup verified. No local data was changed.");
+    }catch(error){
+      const health=$("googleDriveHealthStatus");if(health){health.textContent="Verification failed · "+(error.message||"Backup could not be verified.");health.dataset.tone="warning";}
+      status(error.message||"Backup verification failed.",true);
+    }finally{busy=false;}
   }
   async function restoreSelected(){
     const id=$("googleDriveRestorePoint")?.value;if(!id){status("Choose a backup to restore.",true);return;}
@@ -186,6 +226,7 @@
     $("googleDriveBackupNow")?.addEventListener("click",backupNow);
     $("googleDriveRefresh")?.addEventListener("click",renderBackups);
     $("googleDriveRestore")?.addEventListener("click",restoreSelected);
+    $("googleDriveVerify")?.addEventListener("click",verifySelectedBackup);
     $("googleDriveClientId")?.addEventListener("change",()=>{integration().googleDriveClientId=$("googleDriveClientId").value.trim();saveState();token="";tokenClient=null;});
     $("googleDriveSchedule")?.addEventListener("change",()=>{integration().googleDriveAutoBackup=$("googleDriveSchedule").value;saveState();status("Automatic backup schedule saved.");});
     $("googleDriveDisconnect")?.addEventListener("click",()=>{
@@ -197,6 +238,6 @@
     setInterval(maybeAutomaticBackup,60000);
     if(connected())autoAuthorize();
   }
-  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,validateEnvelope,encryptBackup,decryptBackup};
+  window.OmniPocketDriveBackup={connect,backupNow,renderBackups,restoreSelected,verifySelectedBackup,renderRecoveryHealth,validateEnvelope,encryptBackup,decryptBackup};
   window.addEventListener("omnipocket:ready",()=>setTimeout(install,0),{once:true});
 })();
