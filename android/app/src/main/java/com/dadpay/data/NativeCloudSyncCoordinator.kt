@@ -67,7 +67,9 @@ class NativeCloudSyncCoordinator(
                 val localHasData = NativeCloudSyncProjection.hasFinancialData(local)
                 val cloudHasData = cloudFirstPage.isNotEmpty()
                 if (localHasData && cloudHasData) {
-                    status = Status(true, true, "Initial sync paused: both this device and the cloud contain data. Neither copy was changed.", queue.pendingCount(), "initial")
+                    clearKey()
+                    session = null
+                    status = Status(false, true, "Initial sync paused: both this device and the cloud contain data. Neither copy was changed.", queue.pendingCount(), "initial")
                     return status
                 }
                 if (cloudHasData) {
@@ -83,6 +85,7 @@ class NativeCloudSyncCoordinator(
             status
         } catch (error: Throwable) {
             clearKey()
+            session = null
             status = Status(false, true, error.message ?: "Could not unlock Cloud Sync.", queue.pendingCount())
             status
         }
@@ -176,7 +179,9 @@ class NativeCloudSyncCoordinator(
                 queue.acknowledge(event.id)
                 // Upload acknowledgement does not advance the pull cursor; ordered catch-up owns it.
             } catch (error: NativeCloudSyncConflictException) {
-                status = Status(true, true, error.message ?: "A record conflict was detected.", queue.pendingCount(), event.entityType + ":" + event.entityId)
+                clearKey()
+                session = null
+                status = Status(false, true, error.message ?: "A record conflict was detected.", queue.pendingCount(), event.entityType + ":" + event.entityId)
                 return
             } catch (error: Throwable) {
                 queue.markFailed(event.id, error.message ?: "Upload failed")
@@ -202,7 +207,9 @@ class NativeCloudSyncCoordinator(
                     continue
                 }
                 if (localPending.isNotEmpty()) {
-                    status = Status(true, true, "Sync paused: this record was edited on both devices. Both copies are preserved.", queue.pendingCount(), event.entityType + ":" + event.entityId)
+                    clearKey()
+                    session = null
+                    status = Status(false, true, "Sync paused: this record was edited on both devices. Both copies are preserved.", queue.pendingCount(), event.entityType + ":" + event.entityId)
                     return
                 }
                 val known = queue.revision(event.entityType, event.entityId)
@@ -211,7 +218,9 @@ class NativeCloudSyncCoordinator(
                     continue
                 }
                 if (event.revision != known + 1L) {
-                    status = Status(true, true, "Sync paused: a record revision is missing. No local data was overwritten.", queue.pendingCount(), event.entityType + ":" + event.entityId)
+                    clearKey()
+                    session = null
+                    status = Status(false, true, "Sync paused: a record revision is missing. No local data was overwritten.", queue.pendingCount(), event.entityType + ":" + event.entityId)
                     return
                 }
                 val payload = if (event.operation == "upsert") {
