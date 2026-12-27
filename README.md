@@ -98,3 +98,6 @@ The Settings workspace can connect a user's own Google Drive using Google Identi
 
 
 The native Android Import & sync workspace can also export an encrypted, cross-platform backup through Android's document picker. Users can choose Google Drive as the destination. It includes the financial ledger and Android DataStore preferences (saved beneficiaries, preferred SIM, selected banks, purposes and mobile operators). The portable AES-256-GCM/PBKDF2-SHA-256 file can be restored in the web or Android client with the same passphrase. Android also supports direct Drive backup history, selecting older restore points with a validated preview and explicit replace confirmation, plus daily/weekly WorkManager backups. Scheduled backups require network and a battery that is not low; the passphrase is wrapped by a non-exportable Android Keystore key. Google sign-in must remain valid. Disconnect cancels scheduled work and clears the wrapped passphrase without deleting cloud snapshots. Live Google OAuth still requires a matching Android OAuth client and device testing.
+
+
+Android and web Google Drive backup safety, authorization recovery and restore rollback are documented in `docs/GOOGLE-DRIVE-BACKUP.md`.
