@@ -454,6 +454,7 @@ private fun ImportContent(
     onRestoreDriveBackup: (String) -> Unit,
     onDisconnectDrive: () -> Unit,
     driveBackupCadence: String,
+    driveBackupStatus: String,
     onScheduleDriveBackup: (String) -> Unit,
     onImportStatement: () -> Unit,
     stagedRows: List<StatementRow>,
