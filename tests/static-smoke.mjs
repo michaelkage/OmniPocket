@@ -248,3 +248,19 @@ assert.match(nativeMain, /NativeAndroidBackupScheduler\.schedule\(context, caden
 assert.match(nativeMain, /NativeAndroidBackupScheduler\.disable\(context\)/);
 assert.match(nativeMain, /NativeGoogleDriveBackup\.list\(token\)/);
 assert.match(nativeMain, /repository\.validateBackupData\(prefs\)/);
+
+const nativeRestoreCoordinator = fs.readFileSync("android/app/src/main/java/com/dadpay/data/NativeBackupRestoreCoordinator.kt", "utf8");
+const nativeRestoreTests = fs.readFileSync("android/app/src/test/java/com/dadpay/data/NativeBackupRestoreCoordinatorTest.kt", "utf8");
+assert.match(nativeRestoreCoordinator, /rollbackLedger\(\)/);
+assert.match(nativeRestoreCoordinator, /rollbackPreferences\(\)/);
+assert.match(nativeRestoreCoordinator, /failure\.suppressed/);
+assert.match(nativeRestoreTests, /rollsBackBothStoresWhenLedgerCommitFails/);
+assert.match(nativeRestoreTests, /reportsRollbackFailureWithoutHidingOriginalFailure/);
+assert.match(nativeMain, /commitBackupRestore\(ledgerBackup, nativePreferences\)/);
+assert.match(nativeMain, /commitBackupRestore\(ledger, prefs\)/);
+assert.match(androidDriveScheduler, /markAuthorizationRequired/);
+assert.match(androidDriveScheduler, /markSuccess/);
+assert.match(androidDriveScheduler, /catch \(_ : UserRecoverableAuthException\)/);
+assert.match(androidDriveScheduler, /Result\.failure\(\)/);
+assert.match(nativeDrive, /class DriveAuthorizationRequiredException/);
+assert.match(nativeMain, /driveBackupStatus = driveBackupStatus/);

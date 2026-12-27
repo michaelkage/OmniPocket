@@ -165,7 +165,7 @@ class NativeGoogleDriveBackupWorker(appContext: Context, params: WorkerParameter
         } catch (_: GoogleAuthException) {
             NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
             Result.failure()
-        } catch (_: NativeGoogleDriveBackup.DriveAuthorizationRequiredException) {
+        } catch (_: DriveAuthorizationRequiredException) {
             NativeAndroidBackupScheduler.markAuthorizationRequired(applicationContext)
             Result.failure()
         } catch (_: java.io.IOException) {
