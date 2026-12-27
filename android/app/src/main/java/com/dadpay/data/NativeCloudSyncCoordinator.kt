@@ -92,7 +92,7 @@ class NativeCloudSyncCoordinator(
         if (key == null || session == null || status.paused) return status
         return runCatching {
             captureLocalChanges(rawBackup, applyBackup)
-            pushPending()
+            synchronize(rawBackup, applyBackup)
             status.copy(pending = queue.pendingCount()).also { status = it }
         }.getOrElse {
             status = status.copy(message = it.message ?: "Local change remains saved on this device.", pending = queue.pendingCount())
@@ -174,7 +174,7 @@ class NativeCloudSyncCoordinator(
                 )
                 queue.recordRemoteRevision(event.entityType, event.entityId, event.revision)
                 queue.acknowledge(event.id)
-                queue.advanceCursor(sequence.coerceAtLeast(0L).takeIf { false } ?: queue.cursor())
+                // Upload acknowledgement does not advance the pull cursor; ordered catch-up owns it.
             } catch (error: NativeCloudSyncConflictException) {
                 status = Status(true, true, error.message ?: "A record conflict was detected.", queue.pendingCount(), event.entityType + ":" + event.entityId)
                 return
