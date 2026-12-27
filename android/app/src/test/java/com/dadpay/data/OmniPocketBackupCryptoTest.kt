@@ -19,6 +19,23 @@ class OmniPocketBackupCryptoTest {
     }
 
     @Test
+    fun decryptsWebCryptoInteroperabilityFixture() {
+        // Generated with Web Crypto PBKDF2-SHA-256 + AES-GCM using fixed salt/IV.
+        val fixture = """{"format":"omnipocket.drive-backup-encrypted","version":1,"kdf":"PBKDF2-SHA-256","iterations":310000,"cipher":"AES-256-GCM","salt":"AAECAwQFBgcICQoLDA0ODw==","iv":"EBESExQVFhcYGRob","ciphertext":"PstYcAyKwf+z6cfDNMa7EQOcg3b/vQ734Wltzgz3/C7gACwVxZIBzb2tOfpRm7uvmFh3qgu30UhOJHkiSYEnBOQHYuRZ9Yg5k0fxZhfJ3hYh9yrGWgANea6EMo1gxgx4Os+YjJCetR5Nj7GuujPfXPZiENrnKcbmRxYpfNjeYZh53K2atQqtO7999e0=","createdAt":"2026-12-27T00:00:00Z"}"""
+        val expected = """{"format":"omnipocket.drive-backup","version":1,"createdAt":"2026-12-27T00:00:00Z","data":{"accounts":[],"transactions":[]}}"""
+        assertEquals(expected, OmniPocketBackupCrypto.decrypt(fixture, "correct horse battery staple"))
+    }
+
+    @Test
+    fun rejectsMalformedEnvelopeDimensions() {
+        val encrypted = OmniPocketBackupCrypto.encrypt("data", "correct horse battery staple", "2026-12-26T00:00:00Z")
+        val malformed = encrypted.replace(Regex("\\"iv\\":\\"[^\\"]+\\""), "\\"iv\\":\\"AQID\\"")
+        assertThrows(IllegalArgumentException::class.java) {
+            OmniPocketBackupCrypto.decrypt(malformed, "correct horse battery staple")
+        }
+    }
+
+    @Test
     fun rejectsWrongPassphrase() {
         val encrypted = OmniPocketBackupCrypto.encrypt("sensitive ledger", "correct horse battery staple", "2026-12-26T00:00:00Z")
         assertThrows(IllegalArgumentException::class.java) {
