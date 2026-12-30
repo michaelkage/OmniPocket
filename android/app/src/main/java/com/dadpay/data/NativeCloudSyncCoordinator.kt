@@ -199,8 +199,8 @@ class NativeCloudSyncCoordinator(
     }
 
     private suspend fun pullRemote(rawBackup: String?, applyBackup: suspend (String) -> Unit): String? {
-        val currentSession = session ?: return
-        val currentKey = key ?: return
+        val currentSession = session ?: return rawBackup
+        val currentKey = key ?: return rawBackup
         var workingRaw = rawBackup ?: emptyNativeBackup()
         while (true) {
             val events = transport.readChanges(currentSession, queue.cursor(), 500)
