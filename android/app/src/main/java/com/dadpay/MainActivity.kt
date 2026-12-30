@@ -678,6 +678,33 @@ private fun OmniPocketApp() {
                         }
                     }
                 },
+                onRefreshCloudSync = {
+                    scope.launch {
+                        val current = cloudSyncSession
+                        if (current != null) {
+                            val refreshed = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    cloudSyncTransport.refresh(current.refreshToken)
+                                        .let(cloudSyncTransport::verifyPermanentUser)
+                                        .also(cloudSyncVault::save)
+                                }.getOrNull()
+                            }
+                            if (refreshed != null) {
+                                cloudSyncSession = refreshed
+                                cloudSyncCoordinator.updateSession(refreshed)
+                            }
+                        }
+                        cloudSyncStatus = "Checking for ledger updates…"
+                        val result = withContext(Dispatchers.IO) {
+                            cloudSyncCoordinator.refresh(backupRaw) { remote ->
+                                wealthRepository.saveBackupAndSync(remote)
+                                backupRaw = remote
+                            }
+                        }
+                        cloudSyncStatus = result.message
+                        if (result.paused) cloudSyncUnlocked = false
+                    }
+                },
                 onPauseCloudSync = {
                     cloudSyncCoordinator.pause()
                     cloudSyncUnlocked = false
