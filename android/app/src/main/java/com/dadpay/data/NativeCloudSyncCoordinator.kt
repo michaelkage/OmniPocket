@@ -150,9 +150,9 @@ class NativeCloudSyncCoordinator(
     }
 
     private suspend fun synchronize(rawBackup: String?, applyBackup: suspend (String) -> Unit) {
-        pullRemote(rawBackup, applyBackup)
+        var latest = pullRemote(rawBackup, applyBackup)
         pushPending()
-        pullRemote(rawBackup, applyBackup)
+        if (key != null && session != null) latest = pullRemote(latest, applyBackup)
     }
 
     private suspend fun pushPending() {
@@ -191,7 +191,7 @@ class NativeCloudSyncCoordinator(
         }
     }
 
-    private suspend fun pullRemote(rawBackup: String?, applyBackup: suspend (String) -> Unit) {
+    private suspend fun pullRemote(rawBackup: String?, applyBackup: suspend (String) -> Unit): String? {
         val currentSession = session ?: return
         val currentKey = key ?: return
         var workingRaw = rawBackup ?: emptyNativeBackup()
@@ -210,7 +210,7 @@ class NativeCloudSyncCoordinator(
                     clearKey()
                     session = null
                     status = Status(false, true, "Sync paused: this record was edited on both devices. Both copies are preserved.", queue.pendingCount(), event.entityType + ":" + event.entityId)
-                    return
+                    return workingRaw
                 }
                 val known = queue.revision(event.entityType, event.entityId)
                 if (event.revision <= known) {
@@ -221,7 +221,7 @@ class NativeCloudSyncCoordinator(
                     clearKey()
                     session = null
                     status = Status(false, true, "Sync paused: a record revision is missing. No local data was overwritten.", queue.pendingCount(), event.entityType + ":" + event.entityId)
-                    return
+                    return workingRaw
                 }
                 val payload = if (event.operation == "upsert") {
                     val encrypted = event.payload ?: error("An upsert event is missing its encrypted payload.")
@@ -238,6 +238,7 @@ class NativeCloudSyncCoordinator(
             }
             if (events.size < 500) break
         }
+        return workingRaw
     }
 
     private fun emptyNativeBackup(): String = buildJsonObject {
