@@ -731,8 +731,8 @@ private fun OmniPocketApp() {
                             }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, "Account added on this device.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not add account.", Toast.LENGTH_LONG).show()
@@ -745,8 +745,8 @@ private fun OmniPocketApp() {
                             withContext(Dispatchers.IO) { wealthRepository.setAccountArchived(accountId, archived) }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, if (archived) "Account archived." else "Account restored.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not update account.", Toast.LENGTH_LONG).show()
@@ -765,8 +765,8 @@ private fun OmniPocketApp() {
                             }
                             result.onSuccess { summary ->
                                 val updatedBackup = withContext(Dispatchers.IO) { wealthRepository.readBackup() }
-                                updatedBackup?.let { syncRoomBestEffort(it) }
                                 backupRaw = updatedBackup
+                                updatedBackup?.let { syncRoomBestEffort(it) }
                                 stagedStatementRows = emptyList()
                                 Toast.makeText(
                                     context,
@@ -814,8 +814,8 @@ private fun OmniPocketApp() {
                             }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, "Transaction updated on this device.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not update transaction.", Toast.LENGTH_LONG).show()
@@ -828,8 +828,8 @@ private fun OmniPocketApp() {
                             withContext(Dispatchers.IO) { wealthRepository.deleteTransactionFromStoredBackup(id) }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, "Transaction deleted from this device.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not delete transaction.", Toast.LENGTH_LONG).show()
@@ -846,8 +846,8 @@ private fun OmniPocketApp() {
                             }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, "Monthly budget saved on this device.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not save budget.", Toast.LENGTH_LONG).show()
@@ -860,8 +860,8 @@ private fun OmniPocketApp() {
                             withContext(Dispatchers.IO) { wealthRepository.addRecurringToStoredBackup(draft) }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, "Recurring schedule saved. No transaction was posted.", Toast.LENGTH_LONG).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not save recurring schedule.", Toast.LENGTH_LONG).show()
@@ -874,8 +874,8 @@ private fun OmniPocketApp() {
                             withContext(Dispatchers.IO) { wealthRepository.postRecurringOccurrence(id, dueDate) }
                         }
                         result.onSuccess { updated ->
-                            syncRoomBestEffort(updated)
                             backupRaw = updated
+                            syncRoomBestEffort(updated)
                             Toast.makeText(context, "Scheduled occurrence posted to your ledger.", Toast.LENGTH_SHORT).show()
                         }.onFailure { error ->
                             Toast.makeText(context, error.message ?: "Could not post scheduled occurrence.", Toast.LENGTH_LONG).show()
