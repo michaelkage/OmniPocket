@@ -97,6 +97,7 @@ fun NativeWealthScreen(
     cloudSyncOtpPending: Boolean,
     cloudSyncUnlocked: Boolean,
     onUnlockCloudSync: () -> Unit,
+    onRefreshCloudSync: () -> Unit,
     onPauseCloudSync: () -> Unit,
     onRequestCloudSyncOtp: (String) -> Unit,
     onVerifyCloudSyncOtp: (String, String) -> Unit,
@@ -162,7 +163,7 @@ fun NativeWealthScreen(
             WealthTab.GOALS -> GoalsContent(preview, onImportBackup, onAddGoal, onAddBudget)
             WealthTab.CALENDAR -> RecurringCalendarScreen(preview, onAddRecurring, onPostRecurring)
             WealthTab.STATISTICS -> StatisticsScreen(preview)
-            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, driveBackupStatus, onScheduleDriveBackup, cloudSyncEmail, cloudSyncStatus, cloudSyncOtpPending, cloudSyncUnlocked, onUnlockCloudSync, onPauseCloudSync, onRequestCloudSyncOtp, onVerifyCloudSyncOtp, onDisconnectCloudSync, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
+            WealthTab.IMPORT -> ImportContent(preview, onImportBackup, onExportBackup, driveAccountEmail, onConnectDrive, onBackupDrive, onRestoreDrive, driveBackups, onRefreshDriveBackups, onRestoreDriveBackup, onDisconnectDrive, driveBackupCadence, driveBackupStatus, onScheduleDriveBackup, cloudSyncEmail, cloudSyncStatus, cloudSyncOtpPending, cloudSyncUnlocked, onUnlockCloudSync, onRefreshCloudSync, onPauseCloudSync, onRequestCloudSyncOtp, onVerifyCloudSyncOtp, onDisconnectCloudSync, onImportStatement, stagedStatementRows, onClearStatementRows, onConfirmStatementImport)
         }
     }
 }
@@ -539,6 +540,9 @@ private fun ImportContent(
                             fontSize = 12.sp
                         )
                         if (cloudSyncUnlocked) {
+                            Button(onClick = onRefreshCloudSync, modifier = Modifier.fillMaxWidth()) {
+                                Text("Sync now")
+                            }
                             OutlinedButton(onClick = onPauseCloudSync, modifier = Modifier.fillMaxWidth()) {
                                 Text("Pause encrypted sync")
                             }
