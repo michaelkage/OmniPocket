@@ -234,6 +234,20 @@ private fun OmniPocketApp() {
                 Toast.makeText(context, "Local database mirror needs attention: ${error.message ?: "sync failed"}. Your JSON recovery copy is safe.", Toast.LENGTH_LONG).show()
             }
         if (cloudSyncUnlocked) {
+            val current = cloudSyncSession
+            if (current != null) {
+                val refreshed = withContext(Dispatchers.IO) {
+                    runCatching {
+                        cloudSyncTransport.refresh(current.refreshToken)
+                            .let(cloudSyncTransport::verifyPermanentUser)
+                            .also(cloudSyncVault::save)
+                    }.getOrNull()
+                }
+                if (refreshed != null) {
+                    cloudSyncSession = refreshed
+                    cloudSyncCoordinator.updateSession(refreshed)
+                }
+            }
             val sync = withContext(Dispatchers.IO) {
                 cloudSyncCoordinator.onLocalLedgerChanged(rawJson) { remote ->
                     wealthRepository.saveBackupAndSync(remote)
