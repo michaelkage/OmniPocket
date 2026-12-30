@@ -40,7 +40,7 @@ The default Magic Link template sends a clickable link rather than a code, so th
 
 The Android coordinator is now wired into the native wealth ledger workflow.
 
-- The Import & sync panel offers a passphrase unlock and explicit pause action after email sign-in. The passphrase is held only by the coordinator in memory and is cleared when paused; the derived key is never persisted.
+- The Import & sync panel offers passphrase unlock, a manual **Sync now** catch-up action, and explicit pause after email sign-in. The passphrase is held only by the coordinator in memory and is cleared when paused; the derived key is never persisted. Refresh attempts rotate and re-save the device-bound Supabase session before synchronization.
 - A canonical projection maps native `recurringTransactions` to the web `recurring_payments` entity and maps the remaining supported collections to the web event names. It uses the same `preferences` settings ID and composite deleted-external-transaction ID as the browser.
 - The projection recursively removes connection objects, credentials, tokens, secrets, passwords, PINs, authorization headers and API keys. Computed account balances are excluded. Local bank connection objects are preserved when remote account metadata is applied.
 - The last-synced baseline is encrypted with the sync key before it is written to Room metadata. The Room outbox stores encrypted event envelopes only.
@@ -51,7 +51,7 @@ The Android coordinator is now wired into the native wealth ledger workflow.
 
 ### Remaining limitations
 
-- Realtime subscriptions and scheduled background sync are not yet implemented on Android. Sync runs when the user unlocks the device or when a native ledger mutation is saved; use the web client for Realtime updates.
+- Realtime subscriptions and scheduled background sync are not yet implemented on Android. Sync runs when the user unlocks the device, taps **Sync now**, or saves a native ledger mutation; use the web client for Realtime updates.
 - A conflict pauses the coordinator and preserves both local and cloud event data, but there is not yet a dedicated conflict-resolution/merge screen. Resolve the starting copy through the encrypted backup workflow before re-enabling sync.
 - A live Android email OTP and two-physical-device propagation test still requires the Supabase email templates to include `{{ .Token }}`, and a real Android device signed into the same permanent email account on both platforms.
 - Native-only preferences, beneficiaries, SIM selection and bank connection credentials remain device-local by design. The existing encrypted Google Drive backup continues to carry native preferences when users explicitly choose that backup workflow.
