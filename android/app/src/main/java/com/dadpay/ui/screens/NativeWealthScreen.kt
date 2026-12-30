@@ -471,6 +471,7 @@ private fun ImportContent(
     cloudSyncOtpPending: Boolean,
     cloudSyncUnlocked: Boolean,
     onUnlockCloudSync: () -> Unit,
+    onRefreshCloudSync: () -> Unit,
     onPauseCloudSync: () -> Unit,
     onRequestCloudSyncOtp: (String) -> Unit,
     onVerifyCloudSyncOtp: (String, String) -> Unit,
