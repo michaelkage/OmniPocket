@@ -116,6 +116,13 @@ class NativeCloudSyncCoordinator(
     }
 
     @Synchronized
+    fun updateSession(refreshed: NativeCloudSyncTransport.Session) {
+        val current = session ?: return
+        require(current.userId == refreshed.userId) { "Cloud Sync account changed. Pause and unlock again." }
+        session = refreshed
+    }
+
+    @Synchronized
     fun pause(): Status {
         clearKey()
         session = null
